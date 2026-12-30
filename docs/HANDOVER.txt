@@ -33,7 +33,10 @@ Verification
   checked responsive layout, focus, HTMX and no-JS forms.
 - P02: manage.py check, migrate, makemigrations --check --dry-run, pip check,
   repeated seed_demo and verify_demo passed. Commerce suite: 10 passed
-  in 35.90s in the isolated test_analyst_phase2 database.
+  in 35.90s in the isolated test_analyst_phase2 database. Cancelled the
+  superseded run while its full-profile verification query was still
+  running with stale PostgreSQL planner statistics. The committed test
+  imports transactionally and refreshes statistics before verification.
 - Tiny 42+30 rows. Demo primary 24,979 rows. Full primary 119,640 rows.
   All 35 tables populated in the demo and full primary workspaces.
 - P01 deployment smoke check raised W005/W021. P11 owns final domain/HSTS.
@@ -44,7 +47,9 @@ Repository and data
 - Author and committer Priyadarshani Rajan <itspdrajan@gmail.com>.
 - Verified P00 341b34a6d84ae063ef62df8fa2bc55b2ed62a031 and P01
   395a660ba4090e7985a194cc0ee92ff0795f140e on origin/main.
-- P02 implementation commit and verified push will be recorded here.
+- P02 implementation commit 18feb23a860d206cf7ff115c6815be35d4da7a04.
+  Its push was confirmed by git ls-remote origin refs/heads/main.
+  The follow-up handover commit records that verification.
 - Local Compose database analyst on loopback port 55432 has migrations
   through commerce.0002 and the seed 42 tiny profile. .env is ignored.
   Demo and full were tested in a separate disposable database.
