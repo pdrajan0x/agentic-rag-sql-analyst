@@ -1,5 +1,5 @@
-﻿AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 8  |  2026-12-31  |  P03 acceptance verified
+AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
+Revision 9  |  2026-12-31  |  P03 accepted, local handover policy
 Current milestone   P03 verified. P04 is next and remains unstarted.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
@@ -26,7 +26,8 @@ Variables          SECRET_KEY signs Django secrets. DATABASE_URL configures
                    Keep actual credentials in ignored .env or platform secrets.
 Free plans         Account verification pending for Cloudflare, Groq and
                    Railway. No dashboard inspection or live tests recorded.
-Git                origin/main. See HANDOVER.txt for the confirmed milestone.
+Git                origin/main. See the local HANDOVER.txt for the
+                   confirmed milestone. Keep the handover Git-ignored.
 UI skill           Codex loaded .agents/skills/pick-ui-library/SKILL.md after
                    npx.cmd --yes skills@latest add emilkowalski/skills
                    --skill pick-ui-library -a codex -y. CLI version 1.13.1.
@@ -1232,3 +1233,11 @@ Post-review report/browser run passed 7 tests. Chromium checked widths
 The browser observed no external requests in the report workflow.
 npm ci, build, collectstatic, Django check and migration drift check passed.
 Deployment, AI and the restricted analytics connection remain later work.
+
+D-005 | 2026-12-31 | Documentation continuity | Local handover
+Keep docs/HANDOVER.txt in the developer's workspace under the root Git ignore
+rule. Update it immediately before each stop and record verification of
+each push locally. A fresh checkout can use this plan to initialize its
+local handover. The original guide stays available as the baseline.
+The tracked project plan and Git metadata remain the published reference.
+Historical commits are preserved. No application or phase-order changes.

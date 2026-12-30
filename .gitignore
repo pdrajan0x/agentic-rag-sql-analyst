@@ -43,3 +43,6 @@ Thumbs.db
 
 # Project-local development skill (reinstall from skills-lock.json)
 .agents/skills/
+
+# Local agent continuity notes
+/docs/HANDOVER.txt
