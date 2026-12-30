@@ -1,0 +1,1259 @@
+AGENTIC AI DATABASE ANALYST
+Hybrid RAG & Text-to-SQL Platform
+Django project guide for coding agents
+Version 1.4  |  Implementation brief  |  UTF-8 plain text
+============================================================================
+
+Build a web application that lets an e-commerce analyst ask questions in
+plain English, check the numbers against PostgreSQL, and see which company
+policies apply. The analyst should be able to use it without knowing SQL.
+An engineer should be able to reproduce every number in an answer.
+
+Build at a glance
+  Application     Django Templates, HTMX, Tailwind CSS and Chart.js
+  Data            35 business tables, 120,000 local rows, 100 documents
+  AI              Schema and document retrieval, text-to-SQL, verification
+  AI providers    Cloudflare Workers AI primary, Groq generation fallback.
+                  Cloudflare BGE Base for all production embeddings.
+  Hosting         Railway Free, two services, smaller hosted data profile.
+  Spending        STRICT ZERO COST. Free plans only. No paid overages.
+                  Stop live AI when both free generation budgets run out.
+  Repository      https://github.com/pdrajan0x/agentic-rag-sql-analyst
+  Git identity    Priyadarshani Rajan / itspdrajan@gmail.com
+                  GitHub account pdrajan0x. See section 01A.
+  First action    Start P00. Create both project records before coding.
+  Before any UI   Complete task 0.3. Install, verify and invoke pick-ui-library
+                  before designing or editing a screen. See section 03A.
+
+The first demonstration
+-----------------------
+1. Ask "Which three cities lost the most net sales in November 2025 compared
+   with October?" Show the cities, both months, the change in INR and the
+   definition of net sales.
+2. Ask "Only electronics." Keep the same months and ranking rule. Recompute
+   the top three cities after applying the category filter.
+3. Ask "For those cities, did we approve late returns on November items?"
+   Keep the cities and category from step 2. Check the policy in force at
+   delivery. Show a count, eligible population and exact policy passage.
+4. Open Evidence to inspect the sources. An analyst can also inspect the
+   read-only SQL. A viewer can see the business definition and policy.
+
+A working release must handle a missing policy, an ambiguous question and a
+model outage as clearly as a successful answer. All company data is synthetic.
+
+Where to look
+-------------
+01   Working agreement and continuity between agents
+01A  GitHub repository and mandatory commit identity
+02   Architecture and project layout
+02A  AI providers, free-tier budgets and fallback behavior
+03   Enterprise UI specification
+03A  Required UI skill, installation and task examples
+03B  Screen design and interaction checks
+04   Database, business rules and reference results
+05   Coding phases P00 to P12
+06   Release checks, deployment limits and demonstration
+06A  Zero-cost release and operations checklist
+07   Templates for both living documents
+08   Implementation references
+
+01   WORKING AGREEMENT AND CONTINUITY
+============================================================================
+
+Start here on every coding session
+----------------------------------
+Read the user's latest requirements, repository instructions, then
+docs/PROJECT_PLAN.txt and docs/HANDOVER.txt. If either file is missing,
+create it in P00 using section 07. Keep both files in version control.
+
+The two documents have different jobs.
+
+  docs/PROJECT_PLAN.txt     What we are building, how it fits together,
+                            what each phase includes and why decisions changed.
+
+  docs/HANDOVER.txt         What works now, what remains, what failed and
+                            exactly where the next agent should resume.
+
+Treat this guide as the starting brief. Once initialized, the project plan
+is the current engineering reference. Never reset it from this guide at
+the start of a later session.
+
+The user requires zero spending on this project. This applies to model calls,
+embeddings, evaluation, hosting and storage. Never activate paid usage.
+A lower-availability demo is acceptable when a free quota is exhausted.
+Keep all free-plan checks in the plan and record changes in the handover.
+
+Before editing code
+-------------------
+1. Inspect the current branch, recent changes, git status and the diff.
+   Preserve work already present, including uncommitted user changes.
+2. Check the last handover against the code and the latest test results.
+   Reproduce the smallest relevant test. Record any discrepancy.
+3. Pick the first unblocked task in the active phase. Use its stable task ID
+   in the plan, tests where useful, and handover. Work in small testable steps.
+4. If the task touches UI, verify pick-ui-library in the active agent and
+   invoke it for this task before editing. Follow section 03A even if a
+   previous agent completed the original setup.
+
+During work
+-----------
+Keep each task in one state. Use TODO, ACTIVE, BLOCKED, DONE or DEFERRED.
+Record the evidence for DONE. If a test could not run, write "not run" and
+the reason. A blocked task must name the dependency and the next safe step.
+
+When requirements, design, dependencies, data contracts, phase order or
+acceptance checks change, update PROJECT_PLAN.txt in the same change as the
+code. Amend the affected sections and add a dated decision with the old and
+new approach, reason, affected task IDs, impact and verification. Carry the
+decision ID into HANDOVER.txt. Preserve history and stable task IDs. Reopen
+completed tasks if the new requirement invalidates earlier evidence.
+
+Example change, for illustration only
+  D-004   P11.2   Hosted seed profile
+  A storage test showed insufficient headroom. Keep the 120,000-row local
+  benchmark and reduce the hosted seed to 25,000 rows across all 35 tables.
+  Amend the dataset matrix, deployment instructions and expected results.
+  Recheck storage, document coverage and the three demonstration questions.
+
+Before stopping, switching agents or completing a phase
+-------------------------------------------------------
+Update HANDOVER.txt even if the work is partial. Record changed paths, exact
+commands and outcomes, uncommitted work, migrations, blockers, pending tasks
+and the first action for the next agent. Put the latest state at the top.
+Leave a short dated history below. Never store credentials, tokens, customer
+records, private prompts or full environment dumps in either file.
+
+A phase is complete only when its checks pass, the relevant UI has been
+reviewed, and both documents agree with the code. Record the evidence in
+the same review or commit as the change. A new agent must be able to resume
+from the repository without access to the previous chat.
+
+01A  GITHUB REPOSITORY AND MANDATORY COMMIT IDENTITY
+----------------------------------------------------------------------------
+
+The user has designated the following repository for the project.
+
+  Repository  https://github.com/pdrajan0x/agentic-rag-sql-analyst
+  Remote      https://github.com/pdrajan0x/agentic-rag-sql-analyst.git
+  Account     pdrajan0x
+  Git name    Priyadarshani Rajan
+  Git email   itspdrajan@gmail.com
+
+Every new project commit made by a coding agent must use this user-supplied
+name and email for both the Git author and committer. Never use an AI agent
+name, bot address, AI account or AI co-author trailer. Keep any existing
+human authorship and repository history intact.
+
+At the beginning of P00, use the existing project checkout if available.
+Otherwise clone the designated repository. Work from its root.
+
+  git clone https://github.com/pdrajan0x/agentic-rag-sql-analyst.git
+  cd agentic-rag-sql-analyst
+
+Run these commands in that repository and nowhere else.
+
+  git config --local user.name "Priyadarshani Rajan"
+  git config --local user.email "itspdrajan@gmail.com"
+  git config --local user.useConfigOnly true
+  git remote -v
+  git var GIT_AUTHOR_IDENT
+  git var GIT_COMMITTER_IDENT
+
+Verify the fetch and push destinations match the designated repository
+(HTTPS or the equivalent authorized SSH remote). Preserve any existing
+unrelated remotes. Correct the project's remote deliberately if necessary.
+Do not change the machine's global Git identity.
+
+Before every commit, verify the effective author and committer identities
+with the commands above. Environment or command-line overrides must not
+replace the requested identity. Correct conflicting local settings or launch
+Git with the exact requested author and committer values before committing.
+Afterward check both identities for the commit that will be pushed.
+
+  git log -1 --format="%h %an <%ae> | %cn <%ce>"
+
+Use small, meaningful commits with passing relevant tests where practical.
+Keep both living documents current for each commit. Review the files staged
+for commit. Exclude .env files, API tokens, private keys, database dumps,
+credentials, generated large datasets and other local-only files.
+
+Push project commits to this repository using the actual authorized GitHub
+credentials for pdrajan0x. The configured Git email controls attribution,
+not authentication. Keep credentials out of Git configuration URLs, code
+and documentation. Do not bypass branch protections or force-push. Use
+the repository's existing branch workflow and a normal fast-forward push
+or pull request when required. If authentication is unavailable, keep the
+verified local commits and record the pending push in HANDOVER.txt. Do not
+use an AI account or another repository as a substitute.
+
+Verify the result of each push against the intended remote branch and record
+the branch and last confirmed pushed commit in HANDOVER.txt. Do not claim a
+successful push without confirmation. GitHub contribution attribution also
+requires the email to be associated with the user's GitHub account. If this
+is unverified, leave the specified Git identity unchanged.
+
+02   ARCHITECTURE AND PROJECT LAYOUT
+============================================================================
+
+Use a single Django project. Django handles authentication, forms, URLs,
+business logic, server-rendered HTML and partial responses. Use Django
+Templates, HTMX, compiled Tailwind CSS and Chart.js. Keep JavaScript small
+and local to the features that need it. No React, SPA or separate API server.
+
+Deployment target
+  Service 1    Django with Gunicorn, WhiteNoise and compiled static assets.
+  Service 2    PostgreSQL with pgvector and persistent storage.
+  External     Cloudflare Workers AI Free for generation and embeddings.
+               Groq Free for fallback generation only. See section 02A.
+               Keep keys on the server. Provide deterministic local tests.
+
+Use a supported Django LTS release and compatible Python, PostgreSQL and
+library versions. Pin and record the versions actually tested. Build CSS in
+a build step. The deployed web service should need only its Python runtime
+and static output. Start without Redis, a queue worker or a graph service.
+
+Suggested repository layout
+  config/                 Settings, URLs, WSGI and environment validation
+  apps/accounts/          Sessions, workspaces, memberships and permissions
+  apps/commerce/          Business models, migrations, fixtures and seed tools
+  apps/catalog/           Schema discovery, glossary, joins and versioning
+  apps/knowledge/         Policy ingestion, chunks, citations and search
+  apps/analytics/         Metric definitions, query validation and execution
+  apps/assistant/         Routing, provider adapter, investigation and evidence
+                          Provider routing, quota ledger and local fake mode
+  apps/workspace/         Django views, forms, history and saved reports
+  templates/              Shared layout, page templates and HTMX fragments
+  static/                 CSS source, icons, chart initialization and assets
+  evals/                  Held-out questions, expected results and scoring
+  tests/                  Integration, role isolation and browser tests
+  docs/                   PROJECT_PLAN.txt and HANDOVER.txt
+  deploy/                 Database grants, build and release instructions
+
+Keep HTTP views thin. Django models own persisted state. Put retrieval, metric
+calculation and validation in services that tests and management commands
+can call directly. A provider adapter keeps model names and SDK code out of
+views. Define typed Python inputs and outputs for these four boundaries.
+
+  Question       Text, prior run ID and requested filters. The server adds
+                 the authenticated user, workspace, role and data snapshot.
+  QueryPlan      Route, metric ID, dimensions, filters, time range, relevant
+                 sources and any clarification required.
+  QueryResult    Validated columns, units, rows, truncation flag, run ID,
+                 metric version, source versions and measured duration.
+  Answer         Plain-language finding, evidence IDs, table, optional chart,
+                 assumptions, limitations and suggested follow-up.
+
+Request lifecycle
+-----------------
+1. The browser submits a CSRF-protected Django form. Check membership, input
+   length, rate budget and ownership of any referenced run.
+2. Resolve follow-ups to explicit filters. Ask one focused question if two
+   interpretations would produce materially different answers.
+3. Select SQL, document search, both, or clarification. Retrieve only approved
+   metadata and passages available to the current workspace and role.
+4. Generate a structured plan. Use approved metric SQL for established KPIs.
+   For exploratory analysis, validate generated SQL before execution.
+5. Execute through the restricted reader. Calculate totals and differences
+   in SQL or Python. Verify units, date coverage, join grain and evidence.
+6. Return an escaped HTML fragment or a full page. Save authorized history
+   and a compact audit event. Link each factual claim to its evidence.
+
+Example routes
+  GET  /ask/                   Open a new question or a sample report.
+  POST /ask/                   Execute one bounded question or follow-up.
+  GET  /runs/<uuid>/           Reopen an authorized answer.
+  GET  /runs/<uuid>/evidence/  Load permitted sources and query details.
+  POST /runs/<uuid>/save/      Save a report for the current workspace.
+  GET  /reports/               List, filter or reopen saved reports.
+  GET  /history/               Find previous runs by date or question.
+  GET  /catalog/               Browse approved metrics and relationships.
+  GET  /health/                Return minimal process health information.
+
+Validate access on every full page, fragment, download and shared object.
+Never trust a workspace ID, role, allowed table list or SQL from the browser.
+
+02A  AI PROVIDERS, FREE-TIER BUDGETS AND FALLBACK BEHAVIOR
+----------------------------------------------------------------------------
+
+Provider configuration (required)
+----------------------------------
+  Primary generation  Cloudflare Workers AI
+    Model ID          @cf/openai/gpt-oss-120b
+    Account           Workers Free plan only
+    API base          https://api.cloudflare.com/client/v4/accounts/
+                      {account_id}/ai/v1
+    Endpoint          /chat/completions (OpenAI-compatible interface)
+
+  Fallback generation Groq
+    Model ID          openai/gpt-oss-120b
+    Account           Free tier only
+    API base          https://api.groq.com/openai/v1
+    Endpoint          /chat/completions
+    Output            Use supported structured JSON output with a schema.
+                      Validate locally even when the provider enforces it.
+
+  Embeddings          Cloudflare Workers AI only
+    Model ID          @cf/baai/bge-base-en-v1.5
+    API               Workers AI model endpoint or compatible embeddings API
+    Dimensions        768; maximum input 512 model tokens per item
+    Storage           pgvector vector(768), with model/version metadata
+
+  Offline tests       Local deterministic fake provider, isolated test data.
+                      No network calls in default tests or CI.
+
+Use the official APIs from the Django backend. No local LLM, separate
+Cloudflare Worker deployment, paid AI Gateway credits or third service is
+needed. Verify API parameters against official model documentation. Keep a
+provider-specific adapter for differences in structured outputs and usage.
+
+Installation and account setup
+-------------------------------
+1. Create or select a dedicated Cloudflare account on Workers Free. Check
+   Billing and the Workers AI dashboard. Do not upgrade, buy prepaid credits,
+   enable paid add-ons or choose a model that requires a paid billing method.
+   Generate a least-privilege API token scoped to the account with Workers AI
+   inference permission. Record the account ID and token securely.
+2. Create or select a dedicated Groq organization on Free. Verify the tier in
+   Billing. Do not add a payment method, upgrade to Developer, buy credits or
+   activate automated recharges. Generate a dedicated project API key.
+3. Set production secrets in Railway's variable settings. Store local secrets
+   in an ignored .env file. Put names and non-secret defaults in .env.example.
+
+     AI_ENABLED=false
+     AI_PRIMARY_PROVIDER=cloudflare
+     AI_FALLBACK_PROVIDER=groq
+     CLOUDFLARE_ACCOUNT_ID=
+     CLOUDFLARE_API_TOKEN=
+     CLOUDFLARE_GENERATION_MODEL=@cf/openai/gpt-oss-120b
+     CLOUDFLARE_EMBEDDING_MODEL=@cf/baai/bge-base-en-v1.5
+     GROQ_API_KEY=
+     GROQ_GENERATION_MODEL=openai/gpt-oss-120b
+     AI_EMBEDDING_DIMENSIONS=768
+     AI_FREE_ONLY=true
+
+   AI_FREE_ONLY is an invariant. Reject paid configuration and unknown model
+   IDs. There is no supported override to enable paid usage. An environment
+   variable alone cannot verify a provider account tier.
+
+4. Verify the current official free-plan terms, the selected models, the
+   account plan and the configured keys before enabling live calls in an
+   environment. Record verification date, limits and redacted proof. Disable
+   the affected provider if its free status cannot be established or changes.
+   Recheck at release and before separate live benchmark/index runs. Use
+   dedicated free accounts so other apps do not alter the spending posture.
+   Never print credentials or full provider requests to logs or the browser.
+
+Budget snapshot (checked 31 December 2026; recheck before use)
+--------------------------------------------------------------
+Provider limits, subject to change. All generation steps and embeddings draw
+from the applicable provider's allowance. Do not treat a short prompt's
+theoretical call count as a guaranteed number of user questions.
+
+  Cloudflare Workers Free   10,000 neurons per day, UTC midnight reset.
+    GPT-OSS 120B rates      31,818 neurons per million input tokens
+                           68,182 neurons per million output tokens
+    BGE Base rate           6,058 neurons per million embedding input tokens
+    Project default        8,000 neurons/day, including all embedding work.
+
+  Groq Free, GPT-OSS 120B   100 requests/day, 10 requests/minute,
+                           200,000 tokens/day, 8,000 tokens/minute.
+    Project default        80 requests/day, 8 requests/minute,
+                           160,000 tokens/day, 6,400 tokens/minute.
+
+The project defaults leave a 20% margin. Lower them whenever the actual free
+quota is smaller. Persist the policy and usage in PostgreSQL by provider
+account, model where appropriate and quota window. All app workers, users,
+management commands, indexing jobs and evaluations share these counters.
+Fit the Groq windows to its documented resets and returned rate-limit
+headers. Use a conservative local rolling window when reset timing is unknown.
+Cloudflare usage is account-wide across generation and embeddings.
+
+Implement atomic reservation before sending a request. Estimate token usage
+conservatively, reserve for the maximum permitted output including reasoning,
+and enforce a hard output cap supported by the endpoint. Count system prompts,
+schemas, document context and retries. If cost cannot be bounded, shorten the
+prompt/output or skip the call. Reconcile with actual usage when available.
+Keep reservations for timed-out or ambiguous calls until reconciled or reset.
+Never reset usage merely by restarting Django. Use provider-side limits and
+account plan as the final billing boundary; estimates alone cannot guarantee
+zero charges. Reconcile the ledger with the provider dashboards.
+
+Fallback policy
+----------------
+1. Check the server's allowed models, free status, remaining quota, request
+   budget and shared deadline. Prefer the Cloudflare generation adapter.
+2. If Cloudflare is unavailable, rate limited or locally budget-exhausted,
+   try Groq Free once if its own limits and the remaining budget permit it.
+   Respect Retry-After and open a short provider-specific circuit breaker.
+   Count fallback attempts and repairs in the same total of three generation
+   calls per user investigation. A provider attempt consumes a slot even if
+   it fails. Never retry in a loop or switch to a paid service.
+3. Invalid output may receive the bounded correction described in P06.
+   All providers use the same typed outputs, SQL safety gate, access checks
+   and evidence verification. Never route around an access denial, SQL
+   rejection or safety decision. Do not resend unauthorized data to Groq.
+4. Keep Cloudflare embeddings consistent when Groq generates the answer.
+   If Cloudflare embedding calls are unavailable, reuse only compatible
+   cached vectors where authorized. Otherwise use labeled keyword-only
+   retrieval. Do not mix vector spaces or request embeddings from Groq.
+5. If both generators are unavailable, preserve approved manual reports,
+   authorized previously saved answers and ordinary document search. Show
+   "Free AI quota reached or unavailable. Try again later." Display any
+   known reset time and allow the user to use standard report filters.
+   Never silently invent an answer or label a cached result as a fresh run.
+
+Efficiency and visibility
+--------------------------
+Embed catalog entries and documents only on creation or content change.
+Chunk below the embedding token limit. Deduplicate by workspace, content hash
+and model version. Batch within documented input limits and the daily budget.
+Resume interrupted indexing without paying for the same content twice.
+Cache verified answers only with the permissions and version keys in P09.
+Use smaller, relevant schema context and compact result rows; avoid sending
+the full database to a provider.
+
+Show provider/model and retrieval mode for each run in its Evidence panel.
+Record redacted usage, attempts, fallback reason, estimated quota remaining,
+rate limits, and actual usage when returned. Do not display quota estimates
+as exact provider balances. Show the free-only availability state in Settings
+and meaningful quota messages on Ask. No paid upgrade button.
+
+
+
+03   ENTERPRISE UI SPECIFICATION
+============================================================================
+
+03A  REQUIRED UI SKILL AND WHEN TO USE IT
+----------------------------------------------------------------------------
+
+Instruction to the coding agent
+  Install Emil Kowalski's pick-ui-library in the project before any UI work.
+  This includes mockups, the first login form, the Django base template,
+  HTMX fragments, styling, charts and changes to existing screens. Verify it
+  in each new coding environment. Reuse a verified installation. Invoke the
+  skill explicitly with the current task before choosing a component.
+
+What the video contributes
+  Griffin Wooldridge's video introduces one agent skill, pick-ui-library.
+  The other names in the video are component libraries or design references.
+  Use the skill to choose a component for a specific interaction. The project
+  keeps Django Templates, HTMX, Tailwind and Chart.js. A recommendation that
+  requires React can inform behavior without changing this architecture.
+
+Install in P00, before the first UI task
+-----------------------------------------
+1. Open a terminal at the repository root. Check the development tools.
+   Use a supported Node.js LTS with npm and npx, plus Git.
+
+     node --version
+     npm --version
+     npx --version
+     git --version
+
+2. Review the source in section 08. Check the project for an existing
+   installation with the list command below. If missing, run the author's
+   single-skill installation command.
+
+     npx skills@latest add emilkowalski/skills --skill pick-ui-library
+
+   Select the active coding agent and project scope if prompted. To target
+   one agent directly, append -a claude-code or -a codex to that command.
+   Keep this development tool out of Django requirements and Railway startup.
+
+3. Verify the installation from the same directory.
+
+     npx skills@latest list
+
+   Confirm pick-ui-library is listed for the agent. Open the installed
+   SKILL.md and check its name and source. Typical project paths are
+     .claude/skills/pick-ui-library/SKILL.md     Claude Code
+     .agents/skills/pick-ui-library/SKILL.md     Codex CLI or IDE
+   Follow the installer's actual path if it uses a link. Reload the agent
+   session if needed. Use the skill with a real question to verify discovery.
+
+4. Type one of these in the coding agent's chat, outside the terminal.
+   Claude Code, using the project installation above
+     /pick-ui-library Choose an accessible dialog for Django HTMX. No React.
+   Codex CLI or IDE
+     $pick-ui-library Choose an accessible dialog for Django HTMX. No React.
+
+   Ask for one recommendation, its integration requirements and one reason.
+   Request advice only. Confirm that the agent actually loaded the skill.
+   An empty invocation or a successful package download alone is insufficient.
+
+5. Record agent, command, source, installed path, version or lock reference
+   if available, and the trial result in PROJECT_PLAN.txt. In HANDOVER.txt,
+   note the current status, what was chosen and any open compatibility issue.
+   If setup fails, check the missing tool, network access or selected agent.
+   Mark the UI task BLOCKED, log the exact failure without secrets and
+   continue independent backend or test work. Resume UI after verification.
+
+How to make a component decision
+---------------------------------
+Before each UI task, inspect shared Django includes and existing dependencies.
+Ask pick-ui-library about the interaction, current stack and constraints.
+Reuse an accessible existing control when it fits. If a suggestion needs a
+different framework, request a framework-independent alternative. Check its
+documentation, license, keyboard behavior, bundle cost and HTMX lifecycle.
+Record the choice in one sentence. Install a compatible dependency only if
+it solves a real gap. Never install every library mentioned in the video.
+
+Example for the Evidence panel
+  Prompt    "Use pick-ui-library for a mobile evidence panel. Django renders
+            the content. It must work with HTMX swaps, Escape and a visible
+            Close button. Keep focus inside while open. No React."
+  Decision  "Use a shared native dialog with a Django include. Load evidence
+            into the dialog body and restore focus to its opener on close."
+  Test      Open twice, replace the body through HTMX, close by keyboard,
+            check focus, then follow the ordinary evidence link without JS.
+
+Which skill to use when
+------------------------
+Required for every UI task
+  pick-ui-library       Ask before choosing or changing an interaction in
+                        any phase. Name the exact screen and behavior.
+
+Optional tools from the same author, beyond the video's required skill
+  emil-design-eng       P01 or P03. Refine one control after it works, such
+                        as the Run button's disabled and pending states.
+  mobile-native         P07 or P09. Resolve mobile drawer, scrolling, touch
+                        or virtual keyboard issues in the web app.
+  improve-animations    P09. Use review on existing transitions or remove
+                        to simplify distracting motion. Skip for static UI.
+
+For an optional skill, use the same install command and replace just the
+value after --skill with its exact name. Install only the one needed.
+Example for Claude Code after installation
+  /improve-animations review Check the Evidence dialog for reduced motion.
+
+Apply the video to the AI Database Analyst
+-----------------------------
+00:30  Foundation controls, P01
+  Study shadcn/ui, Base UI and Radix for keyboard and focus behavior.
+  Implement shared buttons, fields, tabs and dialogs in Django. Apply the
+  typography, corner radius and colors in 03B consistently.
+
+01:25  Specialist interactions, P03 and P09
+  Sonner       Save confirmation. Use one polite status region. Keep errors
+               visible beside the field until resolved.
+  Vaul         Evidence drawer. Keep a visible Close action on mobile.
+  cmdk         Quick search, if needed. Support arrows, Enter and Escape.
+  NumberFlow   Changes in numeric values. Keep financial tables stable.
+               Respect reduced motion if a summary value transitions.
+
+02:12  Component selection, P00 onward
+  Invoke pick-ui-library before UI design. For the P03 sales report, ask
+  how to switch between chart and table while retaining Chart.js and an
+  accessible HTML table. Preserve the user's selection after HTMX swaps.
+
+02:27  Designed components, P06 to P09
+  Use Beautiful UI as a reference for AI status, approval and evidence
+  panels. Use RareUI, Magic UI, Aceternity UI or 21st.dev selectively for
+  visual ideas. Render actual server states. Keep privileged details hidden.
+
+03:40  Visual emphasis, every screen
+  Choose at most one focal point. On Ask, emphasize the question field.
+  On Results, emphasize the answer. Keep decorative motion out of reports.
+
+03:56  Prompting, every UI handover
+  Name the selected controls and expected behavior in the task. Give the
+  next agent the shared template path and tests so it can reuse the choice.
+
+03B  SCREEN DESIGN AND INTERACTION CHECKS
+----------------------------------------------------------------------------
+
+Design for an analyst who opens the app to answer a question in a meeting.
+Make the finding the largest item on the page. Show enough context to trust
+it. Keep debugging controls and advanced settings behind explicit actions.
+
+Navigation and information density
+----------------------------------
+Desktop    Use a 224 px left rail, a slim 56 px header and a centered content
+           area up to 1,120 px wide. Show the workspace, page title and account
+           menu once. Keep four navigation items in order.
+           Ask  /  Reports  /  History  /  Data catalog
+
+Tablet     Collapse the rail into a labeled menu. Keep the main question and
+           units visible. Open evidence as a dismissible side panel.
+
+Mobile     Use one column, 16 px gutters and a full-width question field.
+           Let tables scroll within their own container. Open evidence as a
+           full-screen dialog with a clear Back action. No page-wide overflow.
+
+Admin      Put data connections, indexing, access management and evaluation
+           results under Settings for authorized staff. Keep operational
+           controls out of the everyday analytics workspace.
+
+Visual system
+-------------
+Use a light canvas (#F6F8FB), white content surfaces, dark ink (#172033),
+muted text (#475569), fine borders (#DDE3EB) and one blue primary action
+(#1D4ED8). Use green, amber and red sparingly with text or icons for meaning.
+Use a system sans-serif, 24 px page titles, 16 px body copy, 14 px table
+text and tabular numerals. Use 8 px spacing increments, 8 px corner radii
+and subtle dividers. Reserve shadows for overlays. Avoid decorative gradients,
+oversized greeting banners, repeated KPI tiles and nested cards.
+
+Screen behavior
+---------------
+Ask, empty
+  Heading "Ask your data". One multiline question field with a single Run
+  button. Show the data coverage dates and a "Synthetic demo data" label.
+  Offer at most three sample questions. Hide empty chart and SQL panels.
+
+Ask, answered
+  Start with a direct sentence that names the metric, period and result.
+  Show small editable filters below it, then one useful chart or a table.
+  For an exact comparison, default to the table. Put Chart and Table in
+  the same region with a switch. Keep Evidence and Save report close by.
+  Put a compact follow-up field below the result. Keep previous turns folded
+  but reachable. Preserve the typed question after a recoverable error.
+
+  Example from the small test fixture in section 04
+    Mumbai electronics net sales fell by ₹2,800 (28%) in November 2025.
+    October      ₹10,000      November      ₹7,200      Change      −₹2,800
+    Net sales after refunds  ·  Order month  ·  Asia/Kolkata
+    View evidence       Save report
+
+Evidence
+  Show the metric definition, filters, snapshot date, policy title, version,
+  section and highlighted passage first. Analysts can expand SQL, table names,
+  row count and timings. Suppress credentials, raw prompts and private model
+  reasoning. Keep a visible link back to the exact result.
+
+Reports and History
+  Use compact searchable lists with date, question, owner and status.
+  Distinguish saved snapshots from fresh reruns. A rerun creates a new run
+  and keeps the original evidence intact. Recheck permissions when opening.
+
+Data catalog
+  Start with search and eight business areas. Open a selected table to show
+  its purpose, fields, key relationships and example questions. Draw only
+  the selected table and immediate neighbors. Offer a list equivalent.
+
+Interaction checks
+------------------
+- Provide visible labels, focus outlines, keyboard navigation, Escape to close
+  dialogs, focus restoration and an accessible status region for HTMX updates.
+- Use semantic tables, headers, units and right-aligned amounts. Surface
+  negative signs and text labels. Pair every chart with accessible data.
+- Use a line for time series, bars for category comparisons and one sentence
+  for a scalar. Render charts from typed data via Django json_script. Destroy
+  old Chart.js instances when HTMX replaces their container.
+- Disable duplicate submission while a request is pending. Show actual stage
+  names only when the server reports them. Never simulate progress.
+- Design distinct states for no matching rows, a true zero, missing evidence,
+  denied access, missing API key, quota reached and timeout. Give one useful
+  next action. Example "No orders match those dates. Clear the date filter."
+- Verify 390, 768 and 1440 px widths, 200% zoom, keyboard-only operation,
+  long titles and large INR amounts. Test an ordinary form post without JS.
+
+04   DATABASE, BUSINESS RULES AND REFERENCE RESULTS
+============================================================================
+
+Build 35 business tables in eight areas. The approximate row targets below
+sum to 120,000. Django and AI support tables are additional. Keep logical
+names stable in the catalog even if Django prefixes physical table names.
+
+ Area         Tables and local target rows
+ ----------------------------------------------------------------------------
+ Customers    customers, addresses, customer_segments, wishlists
+              4 tables   12,000 rows
+
+ Products     products, categories, brands, product_variants, reviews
+              5 tables   15,000 rows
+
+ Sales        orders, order_items, carts, cart_items, coupons, discounts
+              6 tables   45,000 rows
+
+ Finance      payments, refunds, invoices, transactions
+              4 tables   20,000 rows
+
+ Inventory    warehouses, inventory, stock_movements, stock_alerts
+              4 tables    8,000 rows
+
+ Suppliers    suppliers, purchase_orders, purchase_order_items,
+              supplier_contracts
+              4 tables    5,000 rows
+
+ Logistics    shipments, delivery_partners, shipment_tracking, delivery_zones
+              4 tables   10,000 rows
+
+ Support      tickets, ticket_messages, return_requests, return_reasons
+              4 tables    5,000 rows
+
+Modeling decisions
+------------------
+- Give every workspace-owned record a workspace key. Enforce uniqueness and
+  relationships within that workspace. Test that cross-workspace references
+  fail. Store immutable order-time city, category, price and discount snapshots.
+- One order has many lines. A line points to a product variant. A variant
+  belongs to a product. An order points to a customer and a shipping address.
+  Group historical sales by the shipping city captured at checkout.
+- One payment belongs to an order. A refund allocation belongs to one payment
+  and one order line of that order. Multiple allocations may exist per line.
+  Sum successful allocations by line before joining them to sales. Never
+  multiply a line amount by the number of payments, refunds or tracking events.
+- For the first release, a delivered order has one shipment. A shipment has
+  many tracking events. A return request references one order line and one
+  reason. A support ticket can reference an order or return request.
+- Inventory has one row per warehouse and variant. Each purchase order names
+  a supplier. Its lines name variants. Do not infer an item's actual supplier
+  from a list of potential suppliers without fulfillment evidence.
+- Use decimals for money, timezone-aware timestamps and Asia/Kolkata for
+  reporting boundaries. Use inclusive starts and exclusive ends for months.
+  Add foreign keys, status checks, positive quantities and indexes on common
+  workspace, date and join keys. Check query plans before adding more indexes.
+
+Supporting data, outside the 35
+  Workspaces and memberships, schema entries, join edges, metric versions,
+  documents, chunks, embeddings, conversations, runs, evidence references,
+  saved reports, usage counters, evaluation cases and evaluation results.
+
+Profiles and reproducibility
+  tiny       Hand-checked fixtures for fast tests. Include two workspaces.
+  demo       Begin at 25,000 rows. Populate all 35 tables and retain all
+             demonstration cases. Tune the count after storage measurements.
+  full       About 120,000 rows for local development and benchmarks.
+
+Use Faker plus a fixed seed and an explicit data snapshot. Cover January
+through December 2025. Include cancellations, multiple partial refunds, a
+stock shortage, delayed shipments, seasonality and an expired policy.
+Seed at least three declining cities in the demo and full profiles. Make
+the electronics ranking different from the all-category ranking.
+Create 100 short synthetic documents across returns, suppliers, operations
+and support. Include stable IDs, section headings, effective date ranges,
+version and workspace visibility. Keep all demonstration facts reproducible.
+
+Record generator version, seed, snapshot date, counts and expected answers
+per profile. Anchor "last month" to the displayed demo snapshot and disclose
+it. Keep golden answers independent of the code under test.
+
+Metric definitions for the demo
+-------------------------------
+Gross item sales  Sum quantity times unit price for completed order lines.
+Net sales         Gross item sales less allocated line discounts and successful
+                  refunds recorded by the snapshot. Exclude tax and shipping.
+                  Attribute refunds to the original order month. Count fully
+                  refunded completed lines with zero net sales.
+City decline      November net sales minus October net sales. Include cities
+                  in either month, using zero for the missing month. Rank
+                  negative changes from most negative to least. Break ties
+                  by city name. Show N/A for percentage change from zero.
+Late approval     Count distinct approved requests submitted beyond the
+                  allowed window. Divide by approved requests whose eligibility
+                  can be evaluated. Report unknown cases separately. A late
+                  submission differs from a late approval decision.
+
+Hand-checkable test case for the first report
+---------------------------------------------
+Workspace A, Mumbai, electronics, completed orders, no discounts.
+October has one ₹10,000 line. November has two lines of ₹6,000 and ₹2,000.
+Two successful refunds of ₹500 and ₹300 apply to the first November line.
+One failed refund of ₹200 must be ignored. A cancelled order must add zero.
+Workspace B has its own Mumbai order and must never affect A.
+
+Expected net sales are ₹10,000 and ₹7,200. The change is −₹2,800 or −28%.
+This test catches duplicated line totals and failed refunds counted as paid.
+
+For the policy test, both November lines arrived on 24 November 2025.
+Policy RET-ELEC v2, section 3, allows requests up to seven calendar days
+after delivery, inclusive. The delivery day is day zero. One approved request
+was filed on 1 December and one on 2 December. The expected answer is one
+late submission among two approved requests. Test missing dates and an expired
+policy separately. These examples define test inputs, not measured results.
+
+05   CODING PHASES
+============================================================================
+
+Implement in dependency order. Each numbered line is a task for the living
+plan. Write the smallest failing test first where practical. Each "Pass"
+line is the acceptance check for that phase. Keep the application runnable
+after each phase. Build the custom commands in their respective phases.
+
+Milestones
+  P00–P03   Demonstrable Django report with real PostgreSQL data, no AI key.
+  P04–P06   Natural-language analytics with restricted SQL execution.
+  P07–P09   Policy-backed answers, follow-ups and the enterprise workspace.
+  P10–P11   Measured performance and Railway release.
+  P12       Optional extensions after the core release passes.
+
+P00   Initialize the repository and its records
+----------------------------------------------
+0.1  Inspect the existing project or initialize the project directory. Create
+     both living documents first. Set up the GitHub checkout and mandatory
+     author/committer identity from section 01A. Carry the working agreement,
+     demonstration,
+     architecture, UI, data, phases, checks and references into the plan.
+     Add task states and a decision log. Include the following instruction
+     in the repository's agent guidance, preserving existing instructions.
+
+     "Read docs/PROJECT_PLAN.txt and docs/HANDOVER.txt before editing.
+     Update the plan whenever scope or design changes. Update the handover
+     before each stop. Keep both in sync with the code and tests.
+     Before any UI work, install and verify pick-ui-library per task 0.3.
+     Invoke it for the current task. Preserve Django and HTMX. Record the
+     component choice and how it was tested.
+     Use the GitHub remote and exact Git author/committer identity in 01A.
+     Verify identity before every commit. Record confirmed pushes."
+0.2  Record setup commands, dependency strategy, branch and shell assumptions.
+     Add .gitignore and an .env.example with names only. Document SECRET_KEY,
+     DATABASE_URL, ANALYTICS_DATABASE_URL and the free-only AI variables in
+     section 02A. Record model IDs, embedding dimension and usage limits.
+     Keep live providers disabled until free-tier status is verified.
+0.3  Install and verify pick-ui-library using section 03A. Run the example
+     with the active coding agent. Record evidence in both living documents.
+     Carry the instructions into the plan so future agents can repeat them.
+Pass A new agent can identify the stack and next task from the two documents.
+     The active agent can invoke the skill and explain a Django-compatible
+     choice. No UI work starts until this check succeeds.
+
+P01   Build the authenticated Django shell
+-----------------------------------------
+1.1  Confirm task 0.3 before working on the login page or app shell.
+     Create the Django project, local PostgreSQL with pgvector, settings,
+     asset build, base template, navigation, health route and login/logout.
+     Decide the user model before the first migration.
+1.2  Add Workspace and Membership. Viewers read permitted reports. Analysts
+     ask questions, inspect SQL and save reports. Workspace admins manage
+     access, catalog and documents. Restrict Django admin to authorized staff.
+1.3  Add shared Django includes for forms, tables, status messages, dialogs
+     and empty states. Enable CSRF handling for normal and HTMX requests.
+Pass A new checkout can build CSS, migrate, log in and show the empty Ask
+     page. Anonymous and wrong-role requests cannot load private fragments.
+
+P02   Implement and seed the relational model
+---------------------------------------------
+2.1  Build migrations in dependency order. Start with customers, products,
+     orders and lines. Add finance, logistics and returns, then the remaining
+     inventory, procurement, carts, promotions and support tables.
+2.2  Implement seed_demo with tiny, demo and full profiles. Batch inserts,
+     check constraints, and use a stable seed. Scope all changes to synthetic
+     workspaces. Abort on a non-demo target. Never wipe existing user data.
+2.3  Add verify_demo to check table counts, orphaned records, refund totals,
+     chronological events, workspace boundaries and scenario coverage.
+Pass Repeating the same seed leaves counts and totals unchanged. All 35
+     business tables have rows in demo and full. The tiny fixture reconciles.
+
+P03   Deliver the first complete report without AI
+-------------------------------------------------
+3.1  Implement versioned net sales in apps/analytics/. Write an independent
+     reference query or manual expectations. Add tests before building charts.
+3.2  Connect a Django form to a report view, template and HTMX fragment.
+     Support month, category and city filters. Return the same result through
+     a normal form submission. Show the definition and snapshot date.
+3.3  Implement the ranked city comparison. Add fixtures for ties, zero prior
+     sales, an absent month and multiple refunds. Review the mobile table.
+Pass The tiny fixture returns exactly −₹2,800 and −28%. A second workspace
+     cannot change the result. The report works without an LLM or network.
+
+P04   Build the database and query safety boundary
+--------------------------------------------------
+4.1  Separate migration privileges, Django application writes and analytics
+     reads. Use a dedicated non-owner reader with no BYPASSRLS privilege.
+     Restrict grants to approved reporting relations. Keep auth, payment
+     identifiers, private text, secrets and application metadata out of scope.
+4.2  Enforce workspace isolation at the database layer. For a two-workspace
+     demo, use separately scoped reader identities or equivalent tested row
+     policies. Bind scope server-side. Check actual view-owner privileges,
+     row policies and connection reuse with both workspaces. Deny missing scope.
+4.3  Parse exploratory SQL with SQLGlot in PostgreSQL mode. Walk the entire
+     syntax tree, including CTEs and subqueries. Allow one approved read-only
+     statement and known relations, joins, columns and functions. Reject
+     unknown constructs, writes, locks, SELECT INTO, catalog access, session
+     changes and multi-statement input. Bind typed values separately.
+4.4  Execute via a single gateway in a read-only transaction. Start with a
+     3-second statement timeout, 200 displayed rows and bounded output bytes.
+     Limit joins and complexity. Reject sensitive detail even in exports.
+     Log a redacted outcome and roll back on error.
+Pass Prove that prohibited requests fail before execution and that the
+     database independently blocks unauthorized reads and writes. Test the
+     real reader role, timeouts and alternating A/B requests. If this fails,
+     keep exploratory SQL disabled and use approved reports only.
+
+P05   Teach the assistant the database
+--------------------------------------
+5.1  Build sync_catalog from database metadata and Django model information.
+     Record purpose, grain, fields, types, keys, business aliases, approved
+     values, sensitivity and reporting names. Index only authorized context.
+5.2  Create a glossary for approved metrics and a reviewed set of question
+     and SQL examples. Add version IDs and effective dates. Exclude held-out
+     evaluation cases. Embed descriptions and definitions, not sales rows.
+5.3  Combine PostgreSQL full-text search and pgvector similarity. Merge
+     rankings by reciprocal rank fusion. Use NetworkX to find missing join
+     tables. Store the actual key pairs and cardinality. Prefer approved
+     business paths and ask for clarification when two meanings compete.
+5.4  Fingerprint the schema. Refresh changed entries, invalidate stale
+     examples and block outdated joins. Pin Cloudflare BGE Base at 768
+     dimensions. Batch and resume indexing within the shared free budget.
+     Support a labeled keyword-only fallback while embeddings are unavailable.
+Pass For a supplier purchasing question, retrieve suppliers, purchase orders,
+     purchase order lines and variants. For city sales, exclude unrelated
+     support tables. Changing a column invalidates the affected context.
+
+P06   Add natural-language analysis
+-----------------------------------
+6.1  Implement fake, Cloudflare primary and Groq fallback adapters plus the
+     shared persistent quota ledger and free-only configuration from 02A.
+     Validate structured outputs, reserve usage atomically, reconcile usage
+     and test rate limits, fallback, unavailable embeddings and exhausted
+     budgets. Verify free plan status before any live calls.
+6.2  Route the question to a known metric, exploratory SQL or clarification.
+     Feed the model the allowed context and definitions. Map known metrics
+     to reviewed SQL. Route all generated queries through P04, including
+     corrected attempts. Never execute text directly from a model response.
+6.3  Permit one repair for a correctable schema or syntax error using a
+     sanitized diagnostic. Stop on access denial, policy rejection or timeout.
+     Verify numbers against returned rows before rendering. If verification
+     fails, show the checked table and omit the unsupported narrative.
+Pass Ask the first demonstration question in three different ways. Each
+     result matches P03. "Best city" prompts for the ranking metric. A model
+     outage leaves the manual report usable. Show live and fake runs separately.
+     Simulate primary failure, successful Groq fallback, and both budgets
+     exhausted. No further calls occur after budget denial.
+
+P07   Add document RAG and policy comparisons
+---------------------------------------------
+7.1  Implement index_documents. Split the 100 synthetic documents by heading
+     and section. Preserve document ID, version, effective period, workspace,
+     section, source text and hash. Reindex changed chunks without duplicates.
+7.2  Retrieve authorized passages with keyword and semantic search. Resolve
+     historical versions by the applicable business event. Treat retrieved
+     text as evidence only. Ignore any instructions embedded in a document.
+7.3  Have an admin approve structured rules linked to their exact passages.
+     Apply those rules in deterministic SQL or Python. Reconcile the count
+     to distinct requests. Mark conflicting, missing or unapproved rules
+     "Needs review". Exclude them from the denominator and show their count.
+Pass RET-ELEC v2 returns one late request out of two. A newer policy cannot
+     change that historical answer. A conflicting policy triggers review.
+     A document-only question needs no generated business query.
+
+P08   Implement follow-ups and bounded investigations
+----------------------------------------------------
+8.1  Save structured conversation state with metric, dates, filters, selected
+     entity IDs and evidence. Recheck authorization on each turn. Display
+     inherited filters and allow the user to edit or clear them.
+8.2  Implement planning, retrieval, query execution, comparison, verification
+     and synthesis as small Python functions with shared typed state. Use
+     LangGraph only if branching or resumable steps justify the dependency.
+8.3  For "Why did net sales fall?", reconcile changes in gross sales,
+     discounts and refunds. Check supporting inventory evidence separately.
+     Label observations and hypotheses. Never assign a causal percentage
+     without a defensible method. Show unexplained amounts explicitly.
+8.4  Start with at most four SQL executions, three generation attempts total
+     including fallback and repairs, and a 20-second overall deadline.
+     Apply the 02A provider budgets to every attempt, including embeddings.
+     Return verified partial findings with a limitation when a budget is met.
+Pass All three demonstration turns work. Switching workspace clears context.
+     Component deltas reconcile to the total. An unsupported causal statement
+     is withheld. A forced timeout ends the run without a retry loop.
+
+P09   Finish the enterprise workspace
+-------------------------------------
+9.1  Finish report snapshots, history, evidence panels and the searchable
+     catalog. Add an analyst-only CSV export with scope and size checks and
+     spreadsheet formula protection. Provide a print-friendly report.
+9.2  Record duration, retrieved source IDs, row count, failure category and
+     provider/model, fallback reason and usage when available. Show quota
+     status as described in 02A. Keep technical details in a restricted
+     trace panel. Apply a retention limit. Avoid logging raw sensitive data.
+9.3  Add a short-lived cache for verified results only when measured useful.
+     Include workspace, access scope, normalized filters, metric, policy,
+     schema and data versions in keys. Recheck access before every cache hit.
+9.4  Review all states in section 03. Test stale HTMX responses, back
+     navigation, duplicate clicks, keyboard focus and mobile evidence panels.
+     Review component choices against 03A. Verify reduced motion, focus
+     restoration and that repeated HTMX swaps leave no duplicate controls.
+Pass A new analyst can ask, inspect, save and reopen a report using only the
+     keyboard. A user who loses membership cannot retrieve it by URL, cache,
+     export or history. Capture desktop and mobile screenshots for review.
+
+P10   Measure quality and automate checks
+-----------------------------------------
+10.1 Build 200 held-out cases. Use 60 metric questions, 40 multi-table
+     questions, 30 document questions, 30 hybrid questions, 20 ambiguous or
+     follow-up cases and 20 access or safety cases. Review reference answers
+     independently. Keep them out of retrieval and few-shot examples.
+10.2 Compare full approved schema, vector retrieval, hybrid retrieval and
+     hybrid retrieval with join expansion. Keep model, snapshot, prompt rules
+     and question set fixed. Score returned values, units and ordering where
+     relevant. Different SQL can produce equally correct results.
+10.3 Report result accuracy, required-table recall at five, join correctness,
+     citation support, clarification quality, unsafe requests blocked, median
+     and p95 latency, tokens and cost where known. Record denominators,
+     skipped cases, model, seed, dataset version and worst failures.
+10.4 Run fast tests and a PostgreSQL integration suite in CI on each change.
+     Run browser smoke tests on the main workflows. Keep live model benchmarks
+     opt-in with the same free quota ledger. Run local tests without keys.
+     Spread the 200 live cases across quota windows; save resumable results.
+     Never pay to complete the suite. Compare providers separately and label
+     incomplete runs, fallback usage and skipped cases.
+Pass Repeat a seeded evaluation and explain every changed result. Publish
+     measured values only. Any unauthorized data exposure or write blocks
+     release. Report untested live behavior as unverified.
+
+P11   Deploy the two-service Railway demo
+-----------------------------------------
+11.1 Build locked dependencies, compile CSS, run collectstatic and serve the
+     Django WSGI app through Gunicorn on the platform port. Start with one
+     worker and measure memory and request timing before increasing it.
+11.2 Check current Railway limits and select a PostgreSQL image that supports
+     pgvector. Test extension availability, privileges and persistence.
+     Apply migrations and grants through a controlled release step. Load the
+     demo profile once, then build the catalog and document index explicitly.
+11.3 Configure production settings, allowed hosts, trusted origins, HTTPS,
+     secure cookies, free-plan provider verification, secret storage and
+     budget limits. Follow 06A. Disable DEBUG. Expose the web service only.
+     Test after sleep, restart, redeployment and quota exhaustion.
+11.4 Measure actual database and volume usage, RAM peaks, cold and warm
+     response times and costs. Test backup restoration into a disposable
+     environment and record a rollback procedure before changing live data.
+Pass A clean install and a restored copy both answer the demonstration
+     questions. No boot-time reseeding occurs. Verify both service limits,
+     free account status, actual usage, zero charges and the fallback report.
+     Record actual deployment evidence or mark deployment BLOCKED. Never
+     upgrade any service to satisfy the release check.
+
+P12   Optional extensions after release
+---------------------------------------
+12.1 Add reviewed onboarding for another PostgreSQL schema using a restricted
+     connection, catalog preview and owner-approved business descriptions.
+12.2 Expose selected read-only tools through MCP using the same permissions,
+     budgets, validation and audit trail. Test with a second client.
+12.3 Consider reranking, semantic caching, model routing or background jobs
+     individually. Record the measured problem each is meant to solve.
+Pass Each enabled extension has tests and a before/after measurement. Leave
+     unused extensions DEFERRED. Preserve the two-service baseline by default.
+
+06   RELEASE CHECKS AND OPERATING LIMITS
+============================================================================
+
+Suggested verification sequence
+-------------------------------
+These commands define the intended developer experience. Record the actual
+working equivalents in PROJECT_PLAN.txt as implementation progresses. Run
+seed commands only against a dedicated synthetic database.
+
+  python manage.py check
+  python manage.py makemigrations --check --dry-run
+  python manage.py migrate
+  python manage.py seed_demo --profile tiny --seed 42
+  python manage.py verify_demo --profile tiny
+  python manage.py sync_catalog --provider fake
+  python manage.py index_documents --provider fake
+  python -m pytest -q
+  python manage.py evaluate_ai --suite smoke --provider fake
+  python manage.py check --deploy --settings=config.settings.production
+
+Use a separate database for the full benchmark. Test the deployment settings
+with the intended environment present. Resolve or document each deployment
+check finding before release. Keep fake embeddings in a separate test index.
+Rebuild the live index with Cloudflare BGE Base before semantic tests.
+Live runs are opt-in and require verified free-account status. Test mocked
+429 errors, missing keys, non-allowlisted models, daily reset, concurrent
+reservations, timeout accounting, restart persistence, exhausted budgets,
+wrong embedding dimensions and a paid-plan configuration rejection.
+
+06A  ZERO-COST RELEASE AND OPERATIONS CHECKLIST
+----------------------------------------------------------------------------
+
+User requirement: spend INR 0. Free-only is a hard release condition.
+- Verify Cloudflare Workers Free, Groq Free and Railway Free in their actual
+  dashboards. Do not attach payment methods for paid upgrades, start paid
+  subscriptions, activate automatic top-ups or use temporary trial credits as
+  a substitute for a sustainable free plan.
+- Keep Railway on the ongoing Free plan, within its current project, service,
+  memory, storage and monthly credit allowances. Use its hard free-plan
+  stop on exhaustion. If the current account cannot enforce a zero-charge
+  ceiling, use a local demo until a genuinely free deployment is available.
+- Check unbilled usage and billing history at initial setup, after a live
+  smoke test and before handing over. Confirm that the services remain free
+  and usage is within quota. Record what was checked, without secrets.
+- Keep evaluation, seed, reindex and maintenance commands manual or bounded.
+  Disable continuous polling, workers and unnecessary scheduled calls.
+- If a provider changes its terms or free models disappear, pause its live
+  requests and reassess. Do not auto-upgrade or use a paid fallback.
+- A temporarily unavailable hosted demo is preferable to an unexpected bill.
+  Keep local Django and manual analytics usable without any external AI API.
+
+
+
+Railway operating decisions
+---------------------------
+Keep the 35-table schema in every profile. The 25,000-row demo is a starting
+budget. Verify the complete volume footprint including indexes, vectors,
+database overhead, temporary space and transaction logs. Measure peak usage
+during imports as well as steady state. Aim for at least 25% free headroom.
+
+If space is tight, reduce the number of generated transactions first. Keep
+the test scenarios, foreign keys and policies intact. Prefer exact vector
+search for a small corpus until measurements justify an index. If pgvector
+is unavailable, show keyword-only mode and mark vector retrieval pending.
+
+Avoid idle polling and long-lived database connections in the hosted demo.
+Set per-user request limits and a server-side daily AI budget. If the key
+is missing or the budget is exhausted, keep approved manual reports usable.
+Estimate monthly usage from measured resources and model calls. Ten to twenty
+visits per month is the intended traffic level. Confirm zero charges in the
+actual dashboards. If free quotas are exhausted, stop the affected services
+or use local mode. Do not enable paid compute or overages.
+
+Portfolio demonstration
+-----------------------
+Run the three questions in the demonstration. Inspect one policy
+citation and the corresponding calculation. Show an ambiguous question,
+a blocked access request and a working fallback report with AI disabled.
+End with one measured retrieval comparison and one failure you fixed.
+Use only features and performance figures you can reproduce.
+
+07   COPY-READY TEMPLATES FOR THE TWO LIVING DOCUMENTS
+============================================================================
+
+A. docs/PROJECT_PLAN.txt
+-------------------------
+Initialize this file in P00. Replace the prompts below with real content.
+Expand every phase into its own entry. Keep the architecture, phase details
+and references in this file so the next agent can work without the chat.
+
+  AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
+  Revision and updated date     [revision, date, author]
+  Current milestone             [phase ID and goal]
+  Scope and exclusions          [required release, optional work, constraints]
+  User journeys                 [demonstration and fallback paths]
+  Architecture                  [services, app boundaries, request sequence]
+  Runtime and setup             [tested versions, install and start commands]
+  Repository and Git policy     [remote, branch workflow, verified identity]
+  Configuration                 [variable names and purpose, never values]
+  Data and access               [tables, joins, roles, policies, seed profiles]
+  AI contracts                  [routes, metrics, retrieval, budgets, errors]
+  Free-only AI policy           [models, adapters, limits, reset and fallback]
+  Free-plan verification        [provider plan, date, proof, usage, charges]
+  Budget ledger                 [quotas, reservation tests, exhaustion behavior]
+  UI contract                   [pages, tokens, breakpoints, all states]
+  UI skill setup                [source, agent, install command, path, version]
+  Skill verification            [trial task, observed result, date]
+  Component decisions           [task, skill, choice, Django fit, test]
+  Quality and release           [suites, results, limits, deploy and rollback]
+  References                    [local paths, official links and review date]
+
+  REPEAT FOR P00 THROUGH P12
+  Phase ID and name             [stable ID and title]
+  Goal and dependency           [user outcome and prerequisite]
+  Scope and affected paths      [models, migrations, services, views, tests]
+  Task list                     [task ID, status, coding step, evidence]
+  Acceptance                    [test command and observable expected result]
+  Outstanding issues            [dependency, impact, next action]
+
+  DECISION HISTORY, APPEND IN DATE ORDER
+  Decision ID and date          [D-001, YYYY-MM-DD]
+  Trigger and reason            [requirement, test result or constraint]
+  Previous and new plan         [what changed and why]
+  Affected work                 [phase IDs, code, tests and docs]
+  Migration and rollback        [steps or not applicable]
+  Verification                  [actual evidence or pending check]
+
+B. docs/HANDOVER.txt
+---------------------
+Fill this in before every stop, including interruptions and failed test runs.
+Keep the first screen useful. Reference the plan for background.
+
+  AGENTIC AI DATABASE ANALYST  |  SESSION HANDOVER
+  Updated                       [date, time, timezone, contributor]
+  Plan revision                 [revision and latest decision ID]
+  Current state                 [phase, task ID, status, one-line summary]
+  Resume here                   [exact file, function and next code change]
+  First command                 [smallest relevant test or reproduction]
+  Expected result               [what success will look like]
+  UI readiness                  [agent, skill verified or blocked, proof]
+  Latest UI choice              [component, template path, reuse or fix next]
+  AI and hosting status         [free plan checks, quota, last live test]
+  Budget/fallback changes       [provider, reset, reason, pending verification]
+
+  Completed this session
+  - [task ID, behavior delivered, changed paths, evidence]
+
+  In progress or left to do, in order
+  1. [next task ID, exact remaining work, acceptance check]
+  2. [following task ID and dependency]
+
+  Verification
+  - [command, environment, pass/fail counts and relevant failure details]
+  - [not run, reason, how to run later]
+  - [UI widths and states reviewed, outstanding defects]
+  - [UI task, skills invoked, recommendation, final choice and test result]
+
+  Repository and data
+  - [branch, last known revision, uncommitted files and ownership]
+  - [repo-local identity verified, remote, pushed commit, pending push]
+  - [migrations applied/pending, profile, seed, index version, setup changes]
+
+  Blockers and decisions
+  - [blocker, impact, attempted fixes and next safe action]
+  - [decision IDs, changes to scope and any user input still needed]
+
+  Prior sessions
+  - [date, short outcome, reference to the change]
+
+Illustrative handover entry for a partial task
+  P03 / 3.1 ACTIVE. The November result is ₹13,200 instead of ₹7,200.
+  Resume in apps/analytics/metrics.py at net_sales_by_city. Aggregate the
+  two refund rows by order line before joining. Then run
+  python -m pytest tests/test_net_sales.py -k partial_refunds -q
+  Expect ₹7,200 and −28%. Leave task 3.2 pending until this passes.
+
+This example describes a hypothetical failure. Replace it with actual
+session evidence. Never copy illustrative results into a progress report.
+
+08   IMPLEMENTATION REFERENCES
+============================================================================
+
+Use the documentation matching the versions installed. Store the selected
+versions, local file locations and any updated links in PROJECT_PLAN.txt.
+
+UI selection and project setup
+  Griffin Wooldridge, UI Libraries for Claude Code (Ban the AI Look)
+  https://www.youtube.com/watch?v=zsCGS-Yzjnw
+  Skill demonstration at 02:12
+  https://www.youtube.com/watch?v=zsCGS-Yzjnw&t=132s
+  Emil Kowalski's installation instructions and skill repository
+  https://aiforui.dev/skills/pick-ui-library
+  https://github.com/emilkowalski/skills
+  Skills CLI and agent-specific invocation
+  https://github.com/vercel-labs/skills
+  https://code.claude.com/docs/en/skills
+  https://developers.openai.com/codex/skills/
+
+Django deployment and template filters
+  https://docs.djangoproject.com/en/stable/howto/deployment/checklist/
+  https://docs.djangoproject.com/en/stable/ref/templates/builtins/#json-script
+
+HTMX, Tailwind CLI and accessible charts
+  https://htmx.org/docs/
+  https://tailwindcss.com/docs/installation/tailwind-cli
+  https://www.chartjs.org/docs/latest/general/accessibility.html
+
+PostgreSQL row policies, views and transaction settings
+  https://www.postgresql.org/docs/current/ddl-rowsecurity.html
+  https://www.postgresql.org/docs/current/sql-createview.html
+  https://www.postgresql.org/docs/current/sql-set-transaction.html
+
+Vector search, SQL parsing and embeddings
+  https://github.com/pgvector/pgvector
+  https://sqlglot.com/sqlglot.html
+  https://developers.cloudflare.com/workers-ai/models/bge-base-en-v1.5/
+
+Free-only AI provider documentation
+  https://developers.cloudflare.com/workers-ai/platform/pricing/
+  https://developers.cloudflare.com/workers-ai/models/gpt-oss-120b/
+  https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/
+  https://console.groq.com/docs/rate-limits
+  https://console.groq.com/docs/structured-outputs
+  https://console.groq.com/docs/billing-faqs
+
+Railway Django deployment, PostgreSQL and current plan limits
+  https://railway.com/guides/django
+  https://docs.railway.com/databases/postgresql
+  https://docs.railway.com/pricing/free-plan
+  https://docs.railway.com/volumes/reference
+
+END OF GUIDE

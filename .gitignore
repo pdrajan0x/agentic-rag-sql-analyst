@@ -1,0 +1,45 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+local_settings.py
+
+# Python environments, build outputs and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+
+# Node, browser runs and generated static output
+node_modules/
+playwright-report/
+test-results/
+static/dist/
+staticfiles/
+
+# Local data, logs and editors
+*.sqlite3
+*.sqlite3-journal
+*.dump
+*.backup
+*.log
+.local/
+generated/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Project-local development skill (reinstall from skills-lock.json)
+.agents/skills/

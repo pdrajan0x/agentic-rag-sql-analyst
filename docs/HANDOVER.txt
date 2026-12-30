@@ -1,0 +1,40 @@
+﻿AGENTIC AI DATABASE ANALYST  |  SESSION HANDOVER
+Updated 2026-12-31 Asia/Kolkata | Plan revision 2 | D-001
+Current state     P00 accepted. P01.1 is next.
+Resume here       Create the Django project settings and custom AbstractUser
+                  before generating migrations. Start PostgreSQL with pgvector.
+First command     docker info --format '{{.ServerVersion}}'
+Expected result   A running local Docker engine for the PostgreSQL container.
+UI readiness      Codex listed and loaded project-local pick-ui-library.
+Latest UI choice  Native dialog with Base UI as the behavior reference.
+                  P00 trial only. Invoke the skill again for P01 components.
+AI/hosting        No provider keys, external AI requests or Railway deployment.
+                  Actual account verification is pending.
+
+Completed
+- P00.1 Preserved the guide, created docs/PROJECT_PLAN.txt, docs/HANDOVER.txt
+  and AGENTS.md, and initialized main for the empty GitHub repository.
+- P00.2 Added .gitignore, names-only .env.example and the setup/budget contract.
+- P00.3 Installed via npx.cmd --yes skills@latest add emilkowalski/skills
+  --skill pick-ui-library -a codex -y. npx.cmd --yes skills@latest list showed
+  Codex and the source. Inspected SKILL.md and invoked it for the guide trial.
+  The CLI was 1.13.1. Source and fingerprint are in skills-lock.json.
+
+Verification
+- Checked runtime tool versions, advertised origin refs and both Git identities.
+- Confirmed local .env and skill copy are ignored and representative tracked paths
+  remain stageable. Confirmed both living documents cover P00 through P12.
+- P00 trial advice verified against Base UI and native dialog documentation.
+- Application and browser tests not run. No application code or screens in P00.
+
+Repository and data
+- main, origin https://github.com/pdrajan0x/agentic-rag-sql-analyst.git.
+- Author and committer Priyadarshani Rajan <itspdrajan@gmail.com>.
+- P00 commit ready. Push confirmation will be recorded after remote verification.
+- No database, migrations or seed data.
+
+Remaining in order
+1. P01.1 Build the Django shell, custom user and PostgreSQL/pgvector setup.
+2. P01.2 Wire workspace membership and role-based authorization.
+3. P01.3 Add shared accessible controls, normal and HTMX CSRF and browser tests.
+4. P02 through P11 are planned in the engineering reference. P12 is deferred.
