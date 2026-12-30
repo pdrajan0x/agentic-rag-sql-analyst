@@ -1,0 +1,92 @@
+@import "tailwindcss" source(none);
+@source "../../templates";
+
+@theme {
+  --color-canvas: #f6f8fb;
+  --color-ink: #172033;
+  --color-muted: #475569;
+  --color-divider: #dde3eb;
+  --color-primary: #1d4ed8;
+}
+
+@layer base {
+  body { @apply min-h-screen bg-canvas font-sans text-ink; }
+  h1 { @apply text-2xl font-semibold tracking-tight; }
+  h2 { @apply text-base font-semibold; }
+  p { @apply leading-relaxed; }
+  :focus-visible { @apply outline-2 outline-offset-3 outline-primary; }
+}
+
+@layer components {
+  .skip-link { @apply sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-20 focus:rounded-lg focus:bg-white focus:p-2; }
+  .shell { @apply grid min-h-screen grid-cols-[224px_minmax(0,1fr)]; }
+  .rail { @apply border-r border-divider bg-white p-4; }
+  .brand { @apply flex items-center gap-3 font-semibold tracking-tight; }
+  .brand-mark { @apply inline-flex size-8 shrink-0 items-end justify-center gap-0.5 rounded-lg bg-primary px-1 pb-2; }
+  .brand-mark i { @apply w-[3px] rounded-[1px] bg-white; }
+  .brand-mark i:nth-child(1) { @apply h-2; }
+  .brand-mark i:nth-child(2) { @apply h-3; }
+  .brand-mark i:nth-child(3) { @apply h-4; }
+  .desktop-nav, .mobile-nav nav { @apply mt-8 grid gap-1; }
+  nav a { @apply rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-canvas hover:text-ink; }
+  nav a[aria-current="page"] { @apply bg-blue-50 text-primary; }
+  .mobile-nav { @apply hidden; }
+  .mobile-nav summary { @apply cursor-pointer rounded-lg px-2 py-1 text-sm font-medium; }
+  .main-column { @apply min-w-0; }
+  .topbar { @apply flex min-h-14 items-center justify-between gap-3 border-b border-divider bg-white px-8; }
+  .workspace-link { @apply min-w-0 truncate rounded-lg px-2 py-1 text-sm font-semibold hover:bg-canvas; }
+  .workspace-link span { @apply ml-1 text-muted; }
+  .account { @apply ml-auto flex shrink-0 items-center gap-3; }
+  .account-name { @apply max-w-36 truncate text-sm text-muted; }
+  .content { @apply mx-auto max-w-[1120px] space-y-6 px-8 py-8; }
+  .page-heading { @apply space-y-1; }
+  .page-heading p, .empty-state p, .auth-heading p, .helptext { @apply text-sm text-muted; }
+  .surface, .empty-state { @apply space-y-4 rounded-lg border border-divider bg-white p-6; }
+  .empty-state { @apply space-y-2; }
+  .content-stack { @apply grid gap-4; }
+  .form-stack { @apply grid gap-4; }
+  .form-actions { @apply flex flex-wrap gap-2; }
+  .field { @apply grid max-w-lg gap-1.5; }
+  .field label { @apply text-sm font-medium; }
+  .field input, .field select { @apply min-h-10 w-full rounded-lg border border-divider bg-white px-3 py-2 text-base; }
+  .field [aria-invalid="true"] { @apply border-red-600; }
+  .errorlist { @apply text-sm text-red-800; }
+  .btn { @apply inline-flex min-h-9 w-fit cursor-pointer items-center justify-center rounded-lg border px-3 py-1.5 text-sm font-semibold disabled:cursor-wait disabled:opacity-60; }
+  .btn-primary { @apply border-primary bg-primary text-white hover:border-blue-800 hover:bg-blue-800; }
+  .btn-secondary { @apply border-divider bg-white text-ink hover:bg-canvas; }
+  .notice { @apply rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-900; }
+  .notice-error { @apply border-red-200 bg-red-50 text-red-900; }
+  .table-scroll { @apply overflow-x-auto; }
+  .data-table { @apply w-full border-collapse text-left text-sm tabular-nums; }
+  .data-table th, .data-table td { @apply border-b border-divider px-3 py-2.5; }
+  .data-table th { @apply bg-canvas font-semibold; }
+  .data-table td { @apply wrap-anywhere; }
+  .auth-layout { @apply grid min-h-screen place-items-center px-4 py-8; }
+  .auth-panel { @apply w-full max-w-[424px] space-y-6 rounded-lg border border-divider bg-white p-8; }
+  .auth-panel .btn { @apply w-full; }
+  .auth-heading { @apply space-y-1; }
+  .dialog { @apply m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-lg border border-divider bg-white p-6 text-ink shadow-lg; }
+  .dialog::backdrop { @apply bg-slate-950/50; }
+  .dialog-heading { @apply mb-4 flex items-center justify-between gap-4; }
+  .workspace-options { @apply grid gap-2; }
+  .workspace-options legend { @apply mb-2 text-sm font-medium text-muted; }
+  .workspace-option { @apply flex cursor-pointer items-center gap-3 rounded-lg border border-divider px-3 py-2 text-sm hover:bg-canvas; }
+  .workspace-option span { @apply min-w-0 wrap-anywhere; }
+  .workspace-option small { @apply block text-xs text-muted; }
+  .htmx-request::after { content: "Updating access…"; @apply text-sm text-muted; }
+}
+
+@media (max-width: 800px) {
+  .shell { @apply block; }
+  .rail { @apply flex flex-wrap items-center justify-between gap-3 border-r-0 border-b border-divider; }
+  .desktop-nav { @apply hidden; }
+  .mobile-nav { @apply block; }
+  .mobile-nav nav { @apply mt-2; }
+  .topbar { @apply px-4; }
+  .content { @apply px-4 py-6; }
+}
+
+@media (max-width: 480px) {
+  .account-name { @apply hidden; }
+  .surface, .empty-state, .auth-panel { @apply p-4; }
+}

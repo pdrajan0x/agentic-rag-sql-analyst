@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Ask | Database Analyst{% endblock %}
+{% block workspace_content %}
+  <div class="page-heading">
+    <h1>Ask your data</h1>
+    {% if membership.workspace.is_synthetic %}
+      <p>Synthetic demo data</p>
+    {% endif %}
+  </div>
+  {% if not membership %}
+    {% if memberships %}
+      {% url 'workspace:workspaces' as chooser %}
+      {% include "components/empty_state.html" with heading="Choose a workspace" description="Select a workspace you can access." action_url=chooser action_label="Choose workspace" %}
+    {% else %}
+      {% include "components/empty_state.html" with heading="No workspace access" description="Contact a workspace admin to request access." %}
+    {% endif %}
+  {% elif may_ask %}
+    {% include "components/empty_state.html" with heading="Questions are unavailable" description="This workspace has no data available for analysis." %}
+  {% else %}
+    {% include "components/empty_state.html" with heading="Viewer access" description="Ask a workspace admin for analyst access to run questions." %}
+  {% endif %}
+{% endblock %}

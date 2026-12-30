@@ -1,0 +1,3 @@
+{% if status_text %}
+  <p class="notice{% if is_error %} notice-error{% endif %}" role="{% if is_error %}alert{% else %}status{% endif %}">{{ status_text }}</p>
+{% endif %}

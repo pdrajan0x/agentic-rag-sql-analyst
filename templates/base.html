@@ -1,0 +1,64 @@
+{% load static %}
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyCacheSize":0}'>
+  <title>{% block title %}Database Analyst{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'dist/app.css' %}">
+  <script src="{% static 'dist/htmx.min.js' %}" defer></script>
+  <script src="{% static 'src/workspace.js' %}" defer></script>
+</head>
+<body hx-history="false">
+  <a class="skip-link" href="#main">Skip to content</a>
+  {% if request.user.is_authenticated %}
+    <div class="shell">
+      <aside class="rail">
+        <a class="brand" href="{% url 'workspace:ask' %}">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          Database Analyst
+        </a>
+        <nav class="desktop-nav" aria-label="Workspace navigation">
+          {% include "components/navigation.html" %}
+        </nav>
+        <details class="mobile-nav">
+          <summary>Menu</summary>
+          <nav aria-label="Workspace navigation">
+            {% include "components/navigation.html" %}
+          </nav>
+        </details>
+      </aside>
+      <div class="main-column">
+        <header class="topbar">
+          {% if memberships %}
+            <a href="{% url 'workspace:workspaces' %}" class="workspace-link" data-dialog-open="workspace-dialog">
+              {% if membership %}{{ membership.workspace.name }}{% else %}Choose workspace{% endif %}
+              <span aria-hidden="true">⌄</span>
+            </a>
+          {% endif %}
+          <div class="account">
+            <span class="account-name">{{ request.user.get_username }}</span>
+            <form action="{% url 'logout' %}" method="post">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-secondary">Sign out</button>
+            </form>
+          </div>
+        </header>
+        <main class="content" id="main" tabindex="-1">
+          {% include "components/messages.html" %}
+          {% block workspace_content %}{% endblock %}
+        </main>
+      </div>
+    </div>
+    {% if memberships %}
+      {% include "components/dialog.html" with dialog_id="workspace-dialog" dialog_title="Choose workspace" dialog_content="workspace/select_form.html" %}
+    {% endif %}
+  {% else %}
+    <main class="auth-layout" id="main" tabindex="-1">
+      {% include "components/messages.html" %}
+      {% block public_content %}{% endblock %}
+    </main>
+  {% endif %}
+</body>
+</html>

@@ -1,0 +1,5 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.local"
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = ["browser: Chromium tests against the isolated Django database"]

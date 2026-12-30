@@ -1,0 +1,25 @@
+<div id="access-panel" class="content-stack">
+  {% include "components/status.html" with status_text=status %}
+  <section class="surface">
+    <h2>Members</h2>
+    {% include "workspace/member_table.html" with table_label="Workspace members" %}
+  </section>
+  <section class="surface">
+    <h2>Change access</h2>
+    <form method="post" action="{% url 'workspace:access' %}" class="form-stack"
+          hx-post="{% url 'workspace:access' %}" hx-target="#access-panel"
+          hx-swap="outerHTML" hx-disabled-elt="find fieldset">
+      {% csrf_token %}
+      {% include "components/form_errors.html" %}
+      <fieldset class="form-stack">
+        {% for field in form %}
+          {% include "components/field.html" with field=field %}
+        {% endfor %}
+        <div class="form-actions">
+          <button type="submit" name="action" value="save" class="btn btn-primary">Save access</button>
+          <button type="submit" name="action" value="remove" class="btn btn-secondary">Remove access</button>
+        </div>
+      </fieldset>
+    </form>
+  </section>
+</div>

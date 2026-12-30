@@ -1,40 +1,49 @@
 ﻿AGENTIC AI DATABASE ANALYST  |  SESSION HANDOVER
-Updated 2026-12-31 Asia/Kolkata | Plan revision 2 | D-001
-Current state     P00 accepted. P01.1 is next.
-Resume here       Create the Django project settings and custom AbstractUser
-                  before generating migrations. Start PostgreSQL with pgvector.
-First command     docker info --format '{{.ServerVersion}}'
-Expected result   A running local Docker engine for the PostgreSQL container.
-UI readiness      Codex listed and loaded project-local pick-ui-library.
-Latest UI choice  Native dialog with Base UI as the behavior reference.
-                  P00 trial only. Invoke the skill again for P01 components.
-AI/hosting        No provider keys, external AI requests or Railway deployment.
-                  Actual account verification is pending.
+Updated 2026-12-31 Asia/Kolkata | Plan revision 4 | D-002
+Current state     P01 accepted. P02.1 is next.
+Resume here       Create apps/commerce, including a workspace-owned abstract
+                  model and the customer, product and order-line model groups.
+First command     .\.venv\Scripts\python.exe manage.py check
+Expected result   System check identified no issues with local PostgreSQL.
+UI readiness      Project-local Codex pick-ui-library verified in P00 and
+                  invoked in P01 for login, navigation and access controls.
+Latest UI choice  Shared native dialog, labels, disclosure and HTML table.
+                  Reuse templates/components/ and static/src/app.css.
+AI/hosting        Live AI disabled. Neither provider nor Railway activated.
 
 Completed
-- P00.1 Preserved the guide, created docs/PROJECT_PLAN.txt, docs/HANDOVER.txt
-  and AGENTS.md, and initialized main for the empty GitHub repository.
-- P00.2 Added .gitignore, names-only .env.example and the setup/budget contract.
-- P00.3 Installed via npx.cmd --yes skills@latest add emilkowalski/skills
-  --skill pick-ui-library -a codex -y. npx.cmd --yes skills@latest list showed
-  Codex and the source. Inspected SKILL.md and invoked it for the guide trial.
-  The CLI was 1.13.1. Source and fingerprint are in skills-lock.json.
+- P00.1-P00.3 Plan, handover, environment contract, Git and skill verification.
+  Confirmed origin/main at 341b34a6d84ae063ef62df8fa2bc55b2ed62a031.
+- P01.1 config/, manage.py, compose.yaml and lockfiles deliver Django, local
+  PostgreSQL, pgvector, login/logout, health and static builds.
+- P01.2 apps/accounts/ and apps/workspace/ implement the custom user,
+  workspace membership, capabilities, switching and member administration.
+- P01.3 templates/, static/src/ and tests/ implement and verify shared form,
+  table, status, dialog and empty-state controls and HTMX CSRF enforcement.
 
 Verification
-- Checked runtime tool versions, advertised origin refs and both Git identities.
-- Confirmed local .env and skill copy are ignored and representative tracked paths
-  remain stageable. Confirmed both living documents cover P00 through P12.
-- P00 trial advice verified against Base UI and native dialog documentation.
-- Application and browser tests not run. No application code or screens in P00.
+- manage.py check passed. migrate applied through accounts.0002. No pending
+  migrations. PostgreSQL 17.10 and vector 0.8.2 confirmed by psql.
+- npm run build, collectstatic and pip check passed.
+- pytest -q: 11 passed, including an isolated Chromium suite of 3 checks.
+  First browser run passed in Chromium but the wrapper failed printing a
+  check mark to the Windows console code page. Removed redundant output.
+- Reviewed 390 px Ask and desktop Access screenshots from Chromium. Checked
+  keyboard focus restoration, widths 1440/768/390/195 and normal HTML posts.
+- check --deploy on local configuration: W005/W021 (HSTS subdomains/preload).
+  P11 owns release domain verification and the final HSTS policy.
 
 Repository and data
-- main, origin https://github.com/pdrajan0x/agentic-rag-sql-analyst.git.
+- main / origin https://github.com/pdrajan0x/agentic-rag-sql-analyst.git.
 - Author and committer Priyadarshani Rajan <itspdrajan@gmail.com>.
-- P00 commit ready. Push confirmation will be recorded after remote verification.
-- No database, migrations or seed data.
+- Last confirmed remote milestone P00 at 341b34a6d84ae063ef62df8fa2bc55b2ed62a031.
+  P01 push confirmation to be recorded after remote verification.
+- Dedicated local Compose database analyst on loopback port 55432.
+  Ignored .env is configured. Tests create and remove a separate database.
+  No synthetic dataset has been loaded yet.
 
 Remaining in order
-1. P01.1 Build the Django shell, custom user and PostgreSQL/pgvector setup.
-2. P01.2 Wire workspace membership and role-based authorization.
-3. P01.3 Add shared accessible controls, normal and HTMX CSRF and browser tests.
-4. P02 through P11 are planned in the engineering reference. P12 is deferred.
+1. P02.1 Implement 35 models with migration-enforced workspace boundaries.
+2. P02.2 Implement reproducible tiny, demo and full seed profiles.
+3. P02.3 Verify counts, references, refunds and scenarios, then commit and push.
+4. P03-P11 follow the plan in dependency order. Keep P12 deferred by default.

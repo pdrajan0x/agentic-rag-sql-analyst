@@ -1,0 +1,4 @@
+<a href="{% url 'workspace:ask' %}"{% if request.resolver_match.url_name == "ask" %} aria-current="page"{% endif %}>Ask</a>
+{% if may_manage %}
+  <a href="{% url 'workspace:access' %}"{% if request.resolver_match.url_name == "access" %} aria-current="page"{% endif %}>Access settings</a>
+{% endif %}

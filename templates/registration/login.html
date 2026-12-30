@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Sign in | Database Analyst{% endblock %}
+{% block public_content %}
+  <section class="auth-panel">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      Database Analyst
+    </div>
+    <div class="auth-heading">
+      <h1>Sign in</h1>
+      <p>Use your account to open your analytics workspace.</p>
+    </div>
+    <form method="post" class="form-stack">
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      {% include "components/form_errors.html" %}
+      {% for field in form %}
+        {% include "components/field.html" with field=field %}
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">Sign in</button>
+    </form>
+  </section>
+{% endblock %}

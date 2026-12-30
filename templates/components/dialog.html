@@ -1,0 +1,9 @@
+<dialog id="{{ dialog_id }}" class="dialog" aria-labelledby="{{ dialog_id }}-title">
+  <div class="dialog-heading">
+    <h2 id="{{ dialog_id }}-title">{{ dialog_title }}</h2>
+    <form method="dialog">
+      <button class="btn btn-secondary" type="submit" autofocus>Close</button>
+    </form>
+  </div>
+  {% include dialog_content %}
+</dialog>

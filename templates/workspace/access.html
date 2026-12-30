@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Access settings | Database Analyst{% endblock %}
+{% block workspace_content %}
+  <div class="page-heading">
+    <h1>Access settings</h1>
+    <p>Manage access for existing accounts in this workspace.</p>
+  </div>
+  {% include "workspace/access_panel.html" %}
+{% endblock %}

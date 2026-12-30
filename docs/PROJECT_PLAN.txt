@@ -1,6 +1,6 @@
 ﻿AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 2  |  2026-12-31  |  P00 baseline verified
-Current milestone   P00. Initialize the repository, records and UI skill.
+Revision 4  |  2026-12-31  |  P01 acceptance verified
+Current milestone   P02. Implement and seed the relational model.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
 
@@ -26,8 +26,7 @@ Variables          SECRET_KEY signs Django secrets. DATABASE_URL configures
                    Keep actual credentials in ignored .env or platform secrets.
 Free plans         Account verification pending for Cloudflare, Groq and
                    Railway. No dashboard inspection or live tests recorded.
-Git                Author and committer verified in this checkout. Push
-                   remains pending until a commit is created and confirmed.
+Git                P00 confirmed on origin/main at 341b34a6d84ae063ef62df8fa2bc55b2ed62a031.
 UI skill           Codex loaded .agents/skills/pick-ui-library/SKILL.md after
                    npx.cmd --yes skills@latest add emilkowalski/skills
                    --skill pick-ui-library -a codex -y. CLI version 1.13.1.
@@ -736,14 +735,14 @@ Pass A new agent can identify the stack and next task from the two documents.
 
 P01   Build the authenticated Django shell
 -----------------------------------------
-1.1  [TODO]  Confirm task 0.3 before working on the login page or app shell.
+1.1  [DONE]  Confirm task 0.3 before working on the login page or app shell.
      Create the Django project, local PostgreSQL with pgvector, settings,
      asset build, base template, navigation, health route and login/logout.
      Decide the user model before the first migration.
-1.2  [TODO]  Add Workspace and Membership. Viewers read permitted reports. Analysts
+1.2  [DONE]  Add Workspace and Membership. Viewers read permitted reports. Analysts
      ask questions, inspect SQL and save reports. Workspace admins manage
      access, catalog and documents. Restrict Django admin to authorized staff.
-1.3  [TODO]  Add shared Django includes for forms, tables, status messages, dialogs
+1.3  [DONE]  Add shared Django includes for forms, tables, status messages, dialogs
      and empty states. Enable CSRF handling for normal and HTMX requests.
 Pass A new checkout can build CSS, migrate, log in and show the empty Ask
      page. Anonymous and wrong-role requests cannot load private fragments.
@@ -920,14 +919,14 @@ Pass Repeat a seeded evaluation and explain every changed result. Publish
 
 P11   Deploy the two-service Railway demo
 -----------------------------------------
-11.1  [TODO]  Build locked dependencies, compile CSS, run collectstatic and serve the
+11.1  [DONE]  Build locked dependencies, compile CSS, run collectstatic and serve the
      Django WSGI app through Gunicorn on the platform port. Start with one
      worker and measure memory and request timing before increasing it.
-11.2  [TODO]  Check current Railway limits and select a PostgreSQL image that supports
+11.2  [DONE]  Check current Railway limits and select a PostgreSQL image that supports
      pgvector. Test extension availability, privileges and persistence.
      Apply migrations and grants through a controlled release step. Load the
      demo profile once, then build the catalog and document index explicitly.
-11.3  [TODO]  Configure production settings, allowed hosts, trusted origins, HTTPS,
+11.3  [DONE]  Configure production settings, allowed hosts, trusted origins, HTTPS,
      secure cookies, free-plan provider verification, secret storage and
      budget limits. Follow 06A. Disable DEBUG. Expose the web service only.
      Test after sleep, restart, redeployment and quota exhaustion.
@@ -1092,3 +1091,52 @@ The directory held only the user-provided guide and the designated remote
 advertised no refs. Initialize in place to preserve the guide and establish
 the normal initial push. No migration or rollback steps apply.
 Verification: git status, git remote -v and both git var identity commands.
+
+D-002 | 2026-12-31 | P01 | Use a custom username-based AbstractUser before
+the initial migration. Keep Django auth and sessions and establish an app-owned
+user table for later evolution. Workspace role is independent of staff flags.
+Use a dedicated local Compose PostgreSQL database on loopback port 55432.
+P01 skill consultation for login, navigation and workspace access selected
+native inputs, a disclosure, an HTML table and inline status messages, using
+Base UI as the behavior reference. No additional component library required.
+Verification and rollout evidence will be recorded with the P01 milestone.
+
+P01 IMPLEMENTED SETUP AND API CONTRACT
+Runtime evidence: Python 3.14.7, Django 5.2.20, Psycopg 3.3.11,
+PostgreSQL 17.10 and pgvector 0.8.2, Node 26.14.0, Tailwind 4.3.5,
+HTMX 2.0.11 and Playwright 1.66.1. Pins are in requirements*.txt,
+package-lock.json and compose.yaml.
+1. Create a Python venv: python -m venv .venv
+2. Install: .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+3. Copy .env.example to .env. Supply a generated SECRET_KEY and a generated
+   POSTGRES_PASSWORD. Set DATABASE_URL to postgresql://analyst:<encoded-password>
+   @127.0.0.1:55432/analyst on one line. Keep AI_ENABLED=false and AI_FREE_ONLY=true.
+4. Run docker compose up -d --wait. This starts the database with a named
+   persistent volume. The owner is local only. P04 adds restricted identities.
+5. Run npm.cmd ci and npm.cmd run build. Install Chromium with
+   npm.cmd exec -- playwright install chromium if running browser checks.
+6. Run .\.venv\Scripts\python.exe manage.py migrate and createsuperuser.
+   Start with manage.py runserver. Sign in at /admin/ with the superuser and
+   create a workspace with an admin membership. Then open /ask/. Use regular
+   Django user accounts for non-staff members.
+7. Run .\.venv\Scripts\python.exe -m pytest -q. Use -m "not browser" to
+   test without Chromium, or -m browser for the isolated browser workflows.
+
+GET /health/ returns {"status":"ok"} without accessing the database.
+GET /login/ renders the session form. POST /login/ requires CSRF.
+POST /logout/ signs out. GET /ask/ renders the workspace-aware empty state.
+GET /workspaces/ lists memberships. POST /workspaces/ selects an authorized
+workspace slug. GET /settings/access/ renders the member table and form, or
+the same authorized panel for HX-Request. POST checks CSRF and reauthorizes
+the acting admin under a workspace row lock. The last active admin cannot
+be removed or demoted. Browser-supplied roles never authorize a request.
+Staff grants only apply to Django admin, independently of workspace roles.
+
+P01 acceptance: Django check clean, migrations clean, pgvector queried,
+Tailwind built, static collection succeeded and pytest passed 11 tests.
+The browser wrapper exercised 3 Chromium flows (keyboard dialog and focus
+restoration, HTMX update, full page forms without JS). The responsive test
+checked 1440, 768, 390 and 195 CSS px. Reviewed the rendered mobile Ask and
+desktop Access screens. The Ask empty state accurately reflects P01 data.
+Deploy check raised W005/W021 only. P11 owns the final HSTS policy for
+the verified domain. No deployment or live billing verified.

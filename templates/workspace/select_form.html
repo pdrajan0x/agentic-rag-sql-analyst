@@ -1,0 +1,18 @@
+{% if memberships %}
+  <form action="{% url 'workspace:workspaces' %}" method="post" class="form-stack">
+    {% csrf_token %}
+    <fieldset class="workspace-options">
+      <legend>Available workspaces</legend>
+      {% for item in memberships %}
+        <label class="workspace-option">
+          <input type="radio" name="workspace" value="{{ item.workspace.slug }}" required
+                 {% if item == membership %}checked{% endif %}>
+          <span>{{ item.workspace.name }} <small>{{ item.get_role_display }}</small></span>
+        </label>
+      {% endfor %}
+    </fieldset>
+    <button class="btn btn-primary" type="submit">Open workspace</button>
+  </form>
+{% else %}
+  <p>Contact a workspace admin to request access.</p>
+{% endif %}
