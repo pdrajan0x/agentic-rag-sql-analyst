@@ -1,49 +1,55 @@
 ﻿AGENTIC AI DATABASE ANALYST  |  SESSION HANDOVER
-Updated 2026-12-31 Asia/Kolkata | Plan revision 4 | D-002
-Current state     P01 accepted. P02.1 is next.
-Resume here       Create apps/commerce, including a workspace-owned abstract
-                  model and the customer, product and order-line model groups.
-First command     .\.venv\Scripts\python.exe manage.py check
-Expected result   System check identified no issues with local PostgreSQL.
-UI readiness      Project-local Codex pick-ui-library verified in P00 and
-                  invoked in P01 for login, navigation and access controls.
-Latest UI choice  Shared native dialog, labels, disclosure and HTML table.
-                  Reuse templates/components/ and static/src/app.css.
-AI/hosting        Live AI disabled. Neither provider nor Railway activated.
+Updated 2026-12-31 Asia/Kolkata | Plan revision 6 | D-003
+Current state     P00-P02 accepted. Paused at the user's instruction.
+Resume here       P03.1, when authorized to resume. Implement the reviewed
+                  net-sales metric in apps/analytics/ and independently
+                  test it against P02 tiny fixtures before adding UI.
+First command     .\.venv\Scripts\python.exe manage.py verify_demo --profile tiny --seed 42
+Expected result   42 rows in seed-tiny-42-a and 30 in seed-tiny-42-b.
+UI readiness      Project-local Codex pick-ui-library installed and verified.
+                  Reinvoke for the P03 form, table and chart implementation.
+AI/hosting        Live AI and Railway are inactive. Public plan references
+                  reviewed. Account-specific verification is still pending.
 
 Completed
-- P00.1-P00.3 Plan, handover, environment contract, Git and skill verification.
-  Confirmed origin/main at 341b34a6d84ae063ef62df8fa2bc55b2ed62a031.
-- P01.1 config/, manage.py, compose.yaml and lockfiles deliver Django, local
-  PostgreSQL, pgvector, login/logout, health and static builds.
-- P01.2 apps/accounts/ and apps/workspace/ implement the custom user,
-  workspace membership, capabilities, switching and member administration.
-- P01.3 templates/, static/src/ and tests/ implement and verify shared form,
-  table, status, dialog and empty-state controls and HTMX CSRF enforcement.
+- P00 Established Git, environment contract, both records and the UI skill.
+- P01 Shipped Django, local PostgreSQL and pgvector, login/logout, workspace
+  roles, access management, HTMX CSRF and shared accessible components.
+- P02.1 apps/commerce/models/ and migrations/ implement all 35 business
+  tables, composite workspace foreign keys, stronger refund and address
+  links and immutable order-time snapshots.
+- P02.2 apps/commerce/demo/{profiles,scenarios,generator,service}.py and
+  seed_demo implement repeatable tiny, demo and full PostgreSQL datasets,
+  including a secondary workspace. policy_sources.py holds 100 synthetic
+  policy sources for P07 ingestion. Faker is pinned in requirements.txt.
+- P02.3 verify_demo and verification.py reconcile the business data against
+  independent goldens. tests/test_commerce.py exercises the database rules
+  and the three profiles in a disposable PostgreSQL database.
+- Three sub-agents prepared P03 only and were interrupted on user request.
+  They made no repository edits, commits or pushes. P03 is unstarted.
 
 Verification
-- manage.py check passed. migrate applied through accounts.0002. No pending
-  migrations. PostgreSQL 17.10 and vector 0.8.2 confirmed by psql.
-- npm run build, collectstatic and pip check passed.
-- pytest -q: 11 passed, including an isolated Chromium suite of 3 checks.
-  First browser run passed in Chromium but the wrapper failed printing a
-  check mark to the Windows console code page. Removed redundant output.
-- Reviewed 390 px Ask and desktop Access screenshots from Chromium. Checked
-  keyboard focus restoration, widths 1440/768/390/195 and normal HTML posts.
-- check --deploy on local configuration: W005/W021 (HSTS subdomains/preload).
-  P11 owns release domain verification and the final HSTS policy.
+- P01: 11 pytest tests passed, including 3 Chromium workflows. Browser
+  checked responsive layout, focus, HTMX and no-JS forms.
+- P02: manage.py check, migrate, makemigrations --check --dry-run, pip check,
+  repeated seed_demo and verify_demo passed. Commerce suite: 10 passed
+  in 35.90s in the isolated test_analyst_phase2 database.
+- Tiny 42+30 rows. Demo primary 24,979 rows. Full primary 119,640 rows.
+  All 35 tables populated in the demo and full primary workspaces.
+- P01 deployment smoke check raised W005/W021. P11 owns final domain/HSTS.
+- P02 has no screen changes. P03 browser and application checks are pending.
 
 Repository and data
-- main / origin https://github.com/pdrajan0x/agentic-rag-sql-analyst.git.
+- main / https://github.com/pdrajan0x/agentic-rag-sql-analyst.git.
 - Author and committer Priyadarshani Rajan <itspdrajan@gmail.com>.
-- Last confirmed remote milestone P00 at 341b34a6d84ae063ef62df8fa2bc55b2ed62a031.
-  P01 push confirmation to be recorded after remote verification.
-- Dedicated local Compose database analyst on loopback port 55432.
-  Ignored .env is configured. Tests create and remove a separate database.
-  No synthetic dataset has been loaded yet.
+- Verified P00 341b34a6d84ae063ef62df8fa2bc55b2ed62a031 and P01
+  395a660ba4090e7985a194cc0ee92ff0795f140e on origin/main.
+- P02 implementation commit and verified push will be recorded here.
+- Local Compose database analyst on loopback port 55432 has migrations
+  through commerce.0002 and the seed 42 tiny profile. .env is ignored.
+  Demo and full were tested in a separate disposable database.
 
 Remaining in order
-1. P02.1 Implement 35 models with migration-enforced workspace boundaries.
-2. P02.2 Implement reproducible tiny, demo and full seed profiles.
-3. P02.3 Verify counts, references, refunds and scenarios, then commit and push.
-4. P03-P11 follow the plan in dependency order. Keep P12 deferred by default.
+1. P03 Metrics, manual Net Sales report, filters and responsive chart/table.
+2. P04-P11 follow the plan in dependency order. Keep P12 deferred by default.
+3. Use one agent unless the user later changes this instruction.

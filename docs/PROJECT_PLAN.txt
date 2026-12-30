@@ -1,6 +1,6 @@
 ﻿AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 4  |  2026-12-31  |  P01 acceptance verified
-Current milestone   P02. Implement and seed the relational model.
+Revision 6  |  2026-12-31  |  P02 acceptance verified
+Current milestone   P02 verified. P03 is the next phase and remains unstarted.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
 
@@ -26,7 +26,7 @@ Variables          SECRET_KEY signs Django secrets. DATABASE_URL configures
                    Keep actual credentials in ignored .env or platform secrets.
 Free plans         Account verification pending for Cloudflare, Groq and
                    Railway. No dashboard inspection or live tests recorded.
-Git                P00 confirmed on origin/main at 341b34a6d84ae063ef62df8fa2bc55b2ed62a031.
+Git                origin/main. See HANDOVER.txt for the confirmed milestone.
 UI skill           Codex loaded .agents/skills/pick-ui-library/SKILL.md after
                    npx.cmd --yes skills@latest add emilkowalski/skills
                    --skill pick-ui-library -a codex -y. CLI version 1.13.1.
@@ -749,13 +749,13 @@ Pass A new checkout can build CSS, migrate, log in and show the empty Ask
 
 P02   Implement and seed the relational model
 ---------------------------------------------
-2.1  [TODO]  Build migrations in dependency order. Start with customers, products,
+2.1  [DONE]  Build migrations in dependency order. Start with customers, products,
      orders and lines. Add finance, logistics and returns, then the remaining
      inventory, procurement, carts, promotions and support tables.
-2.2  [TODO]  Implement seed_demo with tiny, demo and full profiles. Batch inserts,
+2.2  [DONE]  Implement seed_demo with tiny, demo and full profiles. Batch inserts,
      check constraints, and use a stable seed. Scope all changes to synthetic
      workspaces. Abort on a non-demo target. Never wipe existing user data.
-2.3  [TODO]  Add verify_demo to check table counts, orphaned records, refund totals,
+2.3  [DONE]  Add verify_demo to check table counts, orphaned records, refund totals,
      chronological events, workspace boundaries and scenario coverage.
 Pass Repeating the same seed leaves counts and totals unchanged. All 35
      business tables have rows in demo and full. The tiny fixture reconciles.
@@ -1140,3 +1140,49 @@ checked 1440, 768, 390 and 195 CSS px. Reviewed the rendered mobile Ask and
 desktop Access screens. The Ask empty state accurately reflects P01 data.
 Deploy check raised W005/W021 only. P11 owns the final HSTS policy for
 the verified domain. No deployment or live billing verified.
+
+D-003 | 2026-12-31 | P02 | Database-enforced commerce ownership
+Keep normal Django relations for ORM use. Add PostgreSQL foreign keys from
+(workspace_id, related_id) to (workspace_id, id) in a reversible migration.
+Pin refund and shipping-address references to the same order or customer.
+Preserve order-time snapshots with database triggers. Keep seed profiles in
+reserved synthetic workspaces, with distinct profile/seed namespaces and no
+automatic deletion. Verification covers direct database writes and repeat seeds.
+
+P02 IMPLEMENTED DATA MODEL AND ACCEPTANCE
+Physical business table names match the 35 logical names in section 04.
+apps/commerce/models/ organizes them by business area. commerce.0001 creates
+the tables, checks and indexes. commerce.0002 adds scoped composite foreign
+keys and immutable checkout snapshots. Its special keys enforce payment and
+line ownership by the same order and shipping-address ownership by the same
+customer. Dataset is a separate provenance record for each synthetic workspace.
+
+Run manage.py seed_demo --profile tiny --seed 42, optionally with
+--admin <existing-username> to grant a new workspace membership.
+Run manage.py verify_demo --profile tiny --seed 42. The commands accept
+demo and full too. Seed 42, generator 1, snapshot 2025-12-31 23:59:59 IST.
+Profiles use separate reserved slugs. Imports run transactionally and
+repeat without rewriting rows. Collisions or mismatched provenance abort.
+
+Observed primary counts: tiny 42, demo 24,979 and full 119,640. The 30-row
+secondary workspace checks isolation. Demo and full include all 35 tables.
+Golden data in apps/commerce/demo/goldens.py is independent of application
+analytics. Tiny Mumbai electronics reconciles to INR 10,000 and INR 7,200
+(change -2,800). Expanded all-category ranking is Delhi, Chennai, Bengaluru.
+Electronics ranks Bengaluru, Pune, Mumbai. The synthetic source corpus has
+100 versioned documents in policy_sources.py. Document database indexing
+and rule approval remain P07 work.
+
+manage.py check and fresh P02 migrations succeeded. No migration drift.
+Tiny seeded and verified via the commands twice. The 10-test commerce suite
+passed against a separate PostgreSQL test database, including demo and full
+profiles, repeat seeds, refund reconciliation, chronology, cross-workspace
+and cross-order references, and snapshot immutability. Full profile work
+ran in a disposable test database. Refreshing PostgreSQL planner statistics
+in the isolated import test reduced verification time on a fresh database.
+
+Public free-plan references checked 2026-12-31. Cloudflare Workers Free
+still documents 10,000 neurons/day with a midnight UTC reset. Groq lists
+the same free GPT-OSS 120B limits as the guide. Railway documents a recurring
+USD 5 Free resource allowance and a hard stop on exhaustion. Account-level
+verification, actual usage and zero-charge checks remain outstanding.
