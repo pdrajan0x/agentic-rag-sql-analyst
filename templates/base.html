@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{% static 'dist/app.css' %}">
   <script src="{% static 'dist/htmx.min.js' %}" defer></script>
   <script src="{% static 'src/workspace.js' %}" defer></script>
+  {% block page_scripts %}{% endblock %}
 </head>
 <body hx-history="false">
   <a class="skip-link" href="#main">Skip to content</a>

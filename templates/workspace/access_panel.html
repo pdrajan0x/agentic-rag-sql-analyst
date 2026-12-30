@@ -6,7 +6,7 @@
   </section>
   <section class="surface">
     <h2>Change access</h2>
-    <form method="post" action="{% url 'workspace:access' %}" class="form-stack"
+    <form method="post" action="{% url 'workspace:access' %}" class="form-stack access-form"
           hx-post="{% url 'workspace:access' %}" hx-target="#access-panel"
           hx-swap="outerHTML" hx-disabled-elt="find fieldset">
       {% csrf_token %}

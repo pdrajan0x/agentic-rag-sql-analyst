@@ -4,9 +4,14 @@ from pathlib import Path
 
 import pytest
 
+from apps.accounts.models import Membership
+from apps.commerce.demo.service import seed_profile
+
 
 @pytest.mark.browser
 def test_authenticated_shell_in_chromium(live_server, demo):
+    datasets, _ = seed_profile("tiny", 42)
+    Membership.objects.create(user=demo[0], workspace=datasets[0].workspace, role=Membership.Role.ADMIN)
     root = Path(__file__).resolve().parents[1]
     result = subprocess.run(
         ["node", "node_modules/@playwright/test/cli.js", "test"],

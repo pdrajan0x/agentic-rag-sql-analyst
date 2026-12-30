@@ -15,8 +15,10 @@
       {% include "components/empty_state.html" with heading="No workspace access" description="Contact a workspace admin to request access." %}
     {% endif %}
   {% elif may_ask %}
-    {% include "components/empty_state.html" with heading="Questions are unavailable" description="This workspace has no data available for analysis." %}
+    {% url 'workspace:net_sales' as report_url %}
+    {% include "components/empty_state.html" with heading="Questions are unavailable" description="Use the manual report to compare net sales by month." action_url=report_url action_label="Open net sales report" %}
   {% else %}
-    {% include "components/empty_state.html" with heading="Viewer access" description="Ask a workspace admin for analyst access to run questions." %}
+    {% url 'workspace:net_sales' as report_url %}
+    {% include "components/empty_state.html" with heading="Viewer access" description="Your role can use standard reports." action_url=report_url action_label="Open net sales report" %}
   {% endif %}
 {% endblock %}

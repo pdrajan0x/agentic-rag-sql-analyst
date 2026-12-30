@@ -1,0 +1,59 @@
+<div id="net-sales-panel" class="content-stack">
+  {% if form %}
+    <section class="surface" aria-labelledby="report-filters">
+      <h2 id="report-filters">Filters</h2>
+      <form class="form-stack report-form" method="post" action="{% url 'workspace:net_sales' %}"
+            hx-post="{% url 'workspace:net_sales' %}" hx-target="#net-sales-panel"
+            hx-swap="outerHTML" hx-sync="this:drop" hx-disabled-elt="find fieldset">
+        {% csrf_token %}
+        {% include "components/form_errors.html" %}
+        <fieldset class="report-fields">
+          <legend class="sr-only">Net sales filters</legend>
+          {% for field in form %}
+            {% include "components/field.html" with field=field %}
+          {% endfor %}
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Run report</button>
+            <span class="report-pending" role="status">Running report…</span>
+          </div>
+        </fieldset>
+      </form>
+    </section>
+    {% if report %}
+      <section class="surface report-result" aria-labelledby="net-sales-finding">
+        <div class="report-heading">
+          <div>
+            <h2 id="net-sales-finding" tabindex="-1">{{ report.finding }}</h2>
+            <p class="report-period">{{ report.current_label }} vs {{ report.prior_label }} · {{ report.category }}{% if report.rows and not form.cleaned_data.city %} · Top 3 declines{% endif %}</p>
+          </div>
+          {% if report.rows %}
+            <div class="report-switch" role="group" aria-label="Result view" hidden>
+              <button class="btn" type="button" data-report-view="table" aria-pressed="true">Table</button>
+              <button class="btn" type="button" data-report-view="chart" aria-pressed="false">Chart</button>
+            </div>
+          {% endif %}
+        </div>
+        {% if report.detail %}<p>{{ report.detail }}</p>{% endif %}
+        {% if report.rows %}
+          <div data-report-table>
+            {% include "workspace/net_sales_table.html" with table_label="Net sales comparison by city in INR" %}
+          </div>
+          <div class="report-chart" data-report-chart hidden>
+            <canvas role="img" aria-label="Net sales in INR by city for {{ report.current_label }} and {{ report.prior_label }}. Choose Table for exact values."></canvas>
+            <template data-chart-config>{{ report.chart|json_script:"net-sales-chart-data" }}</template>
+          </div>
+        {% endif %}
+        <p class="report-meta">As of {{ form.snapshot|date:"j F Y, H:i:s" }} · Asia/Kolkata</p>
+        <details class="report-definition">
+          <summary>Net sales definition</summary>
+          <div>
+            <p>{{ definition.description }}</p>
+            <p>Metric v{{ definition.version }} · Order month</p>
+          </div>
+        </details>
+      </section>
+    {% endif %}
+  {% else %}
+    {% include "components/empty_state.html" with heading="No data snapshot" description="A data snapshot is required to run this report." %}
+  {% endif %}
+</div>

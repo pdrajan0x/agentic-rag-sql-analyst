@@ -14,8 +14,11 @@ from apps.accounts.permissions import (
     memberships_for,
     require_capability,
 )
+from apps.analytics.metrics import NET_SALES, compare_city_net_sales
+from apps.commerce.models import Dataset
 
 from .forms import MemberForm
+from .sales_report import NetSalesForm, result_context
 from .services import LastWorkspaceAdminError, change_membership
 
 
@@ -26,6 +29,7 @@ def workspace_context(request):
         "memberships": memberships,
         "membership": membership,
         "may_ask": membership and allows(membership, Capability.ASK),
+        "may_read_reports": membership and allows(membership, Capability.READ_REPORTS),
         "may_manage": membership and allows(membership, Capability.MANAGE_WORKSPACE),
     }
 
@@ -108,4 +112,35 @@ def access(request):
         "workspace_members": workspace.memberships.select_related("user").order_by("user__username"),
     })
     template = "workspace/access_panel.html" if fragment else "workspace/access.html"
+    return render(request, template, context)
+
+
+@never_cache
+@vary_on_headers("HX-Request", "HX-History-Restore-Request")
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def net_sales(request):
+    context = workspace_context(request)
+    membership = context["membership"]
+    require_capability(membership, Capability.READ_REPORTS)
+    dataset = Dataset.objects.filter(workspace_id=membership.workspace_id).first()
+    if dataset:
+        form = NetSalesForm(dataset=dataset, data=request.POST if request.method == "POST" else None)
+        context.update(form=form, definition=NET_SALES)
+        if form.is_valid():
+            filters = form.cleaned_data
+            results = compare_city_net_sales(
+                workspace_id=membership.workspace_id,
+                prior_month=filters["prior_month"],
+                current_month=filters["current_month"],
+                category_slug=filters["category"] or None,
+                city=filters["city"] or None,
+                snapshot=dataset.snapshot,
+            )
+            context["report"] = result_context(results, form)
+
+    is_fragment = request.headers.get("HX-Request") == "true" and (
+        request.headers.get("HX-History-Restore-Request") != "true"
+    )
+    template = "workspace/net_sales_panel.html" if is_fragment else "workspace/net_sales.html"
     return render(request, template, context)

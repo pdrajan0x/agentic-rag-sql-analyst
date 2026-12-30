@@ -1,6 +1,6 @@
 ﻿AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 6  |  2026-12-31  |  P02 acceptance verified
-Current milestone   P02 verified. P03 is the next phase and remains unstarted.
+Revision 8  |  2026-12-31  |  P03 acceptance verified
+Current milestone   P03 verified. P04 is next and remains unstarted.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
 
@@ -762,12 +762,12 @@ Pass Repeating the same seed leaves counts and totals unchanged. All 35
 
 P03   Deliver the first complete report without AI
 -------------------------------------------------
-3.1  [TODO]  Implement versioned net sales in apps/analytics/. Write an independent
+3.1  [DONE]  Implement versioned net sales in apps/analytics/. Write an independent
      reference query or manual expectations. Add tests before building charts.
-3.2  [TODO]  Connect a Django form to a report view, template and HTMX fragment.
+3.2  [DONE]  Connect a Django form to a report view, template and HTMX fragment.
      Support month, category and city filters. Return the same result through
      a normal form submission. Show the definition and snapshot date.
-3.3  [TODO]  Implement the ranked city comparison. Add fixtures for ties, zero prior
+3.3  [DONE]  Implement the ranked city comparison. Add fixtures for ties, zero prior
      sales, an absent month and multiple refunds. Review the mobile table.
 Pass The tiny fixture returns exactly −₹2,800 and −28%. A second workspace
      cannot change the result. The report works without an LLM or network.
@@ -1186,3 +1186,49 @@ still documents 10,000 neurons/day with a midnight UTC reset. Groq lists
 the same free GPT-OSS 120B limits as the guide. Railway documents a recurring
 USD 5 Free resource allowance and a hard stop on exhaustion. Account-level
 verification, actual usage and zero-charge checks remain outstanding.
+
+D-004 | 2026-12-31 | P03 | Versioned Net Sales report
+Use a reviewed, parameterized PostgreSQL statement behind a typed Django
+service. Filter using order snapshots, aggregate valid refunds before the
+sales join, and classify true zero by the presence of completed order lines.
+Use the seeded dataset snapshot as the as-of cutoff. Expose the report
+through GET and CSRF-checked POST /reports/net-sales/ to current members
+with report permission. Carry the same result through HTML and HTMX.
+P04 owns connection isolation and the exploratory SQL execution boundary.
+
+P03 IMPLEMENTED REPORT AND ACCEPTANCE
+GET /reports/net-sales/ opens the latest completed-month comparison for
+the active workspace's Dataset snapshot. POST accepts prior_month and
+current_month (YYYY-MM-01), category and city. Filter choices come from local
+calendar months and sale snapshots in the workspace. Membership and
+READ_REPORTS are required for both full HTML and the #net-sales-panel
+fragment. POST requires CSRF. Report results are request-scoped.
+
+apps/analytics/metrics.py defines Net Sales v1 and its typed result.
+The reviewed PostgreSQL query binds the workspace and filters. Calendar
+windows use Asia/Kolkata and an inclusive start/exclusive end, with the
+dataset cutoff applied to sales and refunds. Successful refunds aggregate
+by order line. Completed orders with zero net sales remain visible.
+All-city mode ranks the top three negative changes by change then city
+name. A selected city shows its exact totals. A zero baseline displays N/A.
+
+P03 skill verification: project-local pick-ui-library listed for Codex
+and loaded from its pinned source. Invoked for the manual report filters,
+table and Chart/Table control. Reused native selects, semantic HTML and
+pressed buttons. Chart.js 4.6.4 (MIT) ships as a local asset. Django
+json_script sits within an inert template so HTMX script execution stays
+disabled. Destroy the canvas on replacement and retain the selected view.
+Normal POST, the table and metric definition work without JavaScript.
+Sources: https://www.chartjs.org/docs/latest/general/accessibility.html
+https://www.chartjs.org/docs/latest/developers/api.html and https://htmx.org/reference/
+
+P03 verified: Tiny Mumbai Oct 2025 INR 10,000 and Nov 2025 INR 7,200.
+Change INR -2,800 (-28%). Secondary workspace INR 48,000 remains scoped.
+Tests cover ties, category ranking, missing periods, zero prior sales,
+refunded zero, failed refunds, snapshot cutoff, local month boundary,
+CSRF, membership revocation and fragment parity. pytest -q passed 35 tests.
+Post-review report/browser run passed 7 tests. Chromium checked widths
+1440, 768, 390 and 195 CSS px. Reviewed the desktop chart and mobile table.
+The browser observed no external requests in the report workflow.
+npm ci, build, collectstatic, Django check and migration drift check passed.
+Deployment, AI and the restricted analytics connection remain later work.

@@ -1,0 +1,23 @@
+{% extends "components/table.html" %}
+{% block table_content %}
+  <thead class="report-table">
+    <tr>
+      <th scope="col">City</th>
+      <th scope="col" class="amount">{{ report.prior_label }}</th>
+      <th scope="col" class="amount">{{ report.current_label }}</th>
+      <th scope="col" class="amount">Change</th>
+      <th scope="col" class="amount">Change %</th>
+    </tr>
+  </thead>
+  <tbody class="report-table">
+    {% for row in report.rows %}
+      <tr>
+        <th scope="row" class="report-city">{{ row.city }}</th>
+        <td class="amount">{{ row.prior_sales }}{% if not row.prior_count %}<small>No orders</small>{% endif %}</td>
+        <td class="amount">{{ row.current_sales }}{% if not row.current_count %}<small>No orders</small>{% endif %}</td>
+        <td class="amount{% if row.declined %} decline{% elif row.grew %} growth{% endif %}">{{ row.change }}</td>
+        <td class="amount">{{ row.change_percent }}</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+{% endblock %}

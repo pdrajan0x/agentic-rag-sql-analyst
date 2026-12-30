@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Net sales by city | Database Analyst{% endblock %}
+{% block page_scripts %}
+  <script src="{% static 'dist/chart.umd.js' %}" defer></script>
+  <script src="{% static 'src/net-sales.js' %}" defer></script>
+{% endblock %}
+{% block workspace_content %}
+  <header class="page-heading">
+    <h1>Net sales by city</h1>
+    <p>Monthly comparison · INR{% if membership.workspace.is_synthetic %} · Synthetic demo data{% endif %}</p>
+  </header>
+  {% include "workspace/net_sales_panel.html" %}
+  <p id="report-error" class="notice notice-error" role="alert" hidden></p>
+{% endblock %}
