@@ -950,7 +950,7 @@ P12   Optional extensions after release
      budgets, validation and audit trail. Test with a second client.
 12.3  [DEFERRED]  Consider reranking, semantic caching, model routing or background jobs
      individually. Record the measured problem each is meant to solve.
-12.4  [ACTIVE]  Provide an analyst SQL page for read-only queries and tabular results.
+12.4  [DONE]  Provide an analyst SQL page for read-only queries and tabular results.
      Use the existing restricted reporting gateway and active dataset snapshot.
 Pass Each enabled extension has tests and a before/after measurement. Leave
      unused extensions DEFERRED. Preserve the two-service baseline by default.
@@ -1822,6 +1822,10 @@ with a complete page response for normal form submissions.
 The asset build and Django check passed. The SQL page, analytics boundary
 and Chromium test selection passed 33 tests. The starter and a parameterized
 Mumbai query each returned four Tiny A order lines through the local reader.
+Railway deployed the page at 117efbf. The signed-in demo returned five cities
+and 988 Mumbai order lines with a named parameter. Chromium verified the
+empty result, invalid-column feedback, keyboard focus, 390 px layout and
+the full-page submission with JavaScript disabled.
 https://base-ui.com/react/components/field
 https://docs.railway.com/infrastructure-as-code
 https://docs.railway.com/pricing/free-plan
