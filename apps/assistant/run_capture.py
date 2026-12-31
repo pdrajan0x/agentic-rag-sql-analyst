@@ -10,6 +10,6 @@ def capture_run(*, user_id, workspace_id, question, result, broker, budget, star
         trace={
             "sql": result.sql_template, "query_duration_ms": result.query_duration_ms,
             "schema_source_ids": result.schema_source_ids, "failure_category": result.failure_category,
-            "sql_executions": budget.queries,
+            "sql_executions": budget.queries, "steps": budget.steps,
         },
     )

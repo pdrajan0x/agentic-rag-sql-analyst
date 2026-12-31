@@ -36,6 +36,7 @@ class QueryResult:
     truncated: bool
     duration_ms: int
     sql_template: str | None = None
+    database: str | None = None
 
 
 def execute_exploratory_query(
@@ -83,6 +84,7 @@ def execute_exploratory_query(
             except (psycopg.errors.SyntaxError, psycopg.errors.UndefinedColumn, psycopg.errors.GroupingError):
                 outcome = "needs_correction"
                 raise AnalyticsRepairable("Check SQL syntax, column names, and grouping against the reporting schema.") from None
+            database = connection.info.dbname
             columns = tuple(column.name for column in cursor.description)
             output_bytes = len(json.dumps(columns, ensure_ascii=False).encode("utf-8")) + 2
             for row in cursor:
@@ -95,7 +97,7 @@ def execute_exploratory_query(
                 outcome = "complete"
             if outcome != "complete":
                 outcome = "truncated"
-        return QueryResult(columns, tuple(rows), outcome == "truncated", round((monotonic() - started) * 1000), statement)
+        return QueryResult(columns, tuple(rows), outcome == "truncated", round((monotonic() - started) * 1000), statement, database)
     except InvalidQuery:
         raise
     except psycopg.errors.QueryCanceled:

@@ -1,3 +1,15 @@
+document.getElementById("schema-search")?.addEventListener("input", event => {
+  const term = event.target.value.trim().toLowerCase();
+  const entries = document.querySelectorAll(".schema-entry");
+  let count = 0;
+  for (const entry of entries) {
+    entry.hidden = !entry.textContent.toLowerCase().includes(term);
+    entry.open = term ? !entry.hidden : entry === entries[0];
+    if (!entry.hidden) count++;
+  }
+  document.getElementById("schema-empty").hidden = count > 0;
+});
+
 function setEvidenceStatus(dialog, message) {
   const content = dialog.querySelector("#run-evidence-content");
   if (!content) return;

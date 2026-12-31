@@ -130,7 +130,7 @@ def test_workspace_settings_requires_admin_and_reads_no_quota_reservation(demo, 
     client.force_login(admin)
     response = client.get(url)
     assert response.status_code == 200
-    assert b"Offline fake mode" in response.content
+    assert b"Offline analysis" in response.content
     assert b"Access settings" in response.content
     assert b"Return policy rules" in response.content
     assert "no-store" in response["Cache-Control"]

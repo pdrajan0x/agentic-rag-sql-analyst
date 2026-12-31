@@ -1,6 +1,6 @@
 {% if show_question %}<p class="wrap-anywhere">{{ run.question }}</p>{% endif %}
 <p class="report-meta wrap-anywhere">
-  {{ run.owner.get_username|default:"Former member" }} · Ran {{ run.created_at|date:"j F Y, H:i" }} IST
+  {% if not request.public_workspace %}{{ run.owner.get_username|default:"Former member" }} · {% endif %}Ran {{ run.created_at|date:"j F Y, H:i" }} IST
   {% if run.saved_at %} · Saved {{ run.saved_at|date:"j F Y, H:i" }} IST{% endif %}
 </p>
 {% if run.snapshot_at %}<p class="report-meta">Data snapshot {{ run.snapshot_at|date:"j F Y, H:i" }} IST</p>{% endif %}

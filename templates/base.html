@@ -9,6 +9,10 @@
   <link rel="stylesheet" href="{% static 'dist/app.css' %}">
   <script src="{% static 'dist/htmx.min.js' %}" defer></script>
   <script src="{% static 'src/workspace.js' %}" defer></script>
+  <script src="{% static 'dist/icons.js' %}" defer></script>
+  {% if request.resolver_match.url_name == "sql_query" or request.resolver_match.url_name == "ask" or run %}
+    <script src="{% static 'dist/sql.js' %}" defer></script>
+  {% endif %}
   {% block page_scripts %}{% endblock %}
 </head>
 <body hx-history="false">
@@ -16,7 +20,7 @@
   {% if request.user.is_authenticated %}
     <div class="shell">
       <aside class="rail">
-        <a class="brand" href="{% url 'workspace:ask' %}">
+        <a class="brand" href="{% url 'workspace:overview' %}">
           <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
           Database Analyst
         </a>
@@ -24,7 +28,7 @@
           {% include "components/navigation.html" %}
         </nav>
         <details class="mobile-nav">
-          <summary>Menu</summary>
+          <summary><i data-lucide="menu"></i>Menu</summary>
           <nav aria-label="Workspace navigation">
             {% include "components/navigation.html" %}
           </nav>
@@ -32,6 +36,10 @@
       </aside>
       <div class="main-column">
         <header class="topbar">
+          {% if request.public_workspace %}
+            <span class="workspace-name"><i data-lucide="layers"></i>Commerce analytics</span>
+            <a class="db-link" href="{% url 'workspace:schema' %}"><i data-lucide="database"></i>PostgreSQL</a>
+          {% else %}
           {% if memberships %}
             <a href="{% url 'workspace:workspaces' %}" class="workspace-link" data-dialog-open="workspace-dialog">
               {% if membership %}{{ membership.workspace.name }}{% else %}Choose workspace{% endif %}
@@ -45,6 +53,7 @@
               <button type="submit" class="btn btn-secondary">Sign out</button>
             </form>
           </div>
+          {% endif %}
         </header>
         <main class="content" id="main" tabindex="-1">
           {% include "components/messages.html" %}
@@ -52,7 +61,7 @@
         </main>
       </div>
     </div>
-    {% if memberships %}
+    {% if memberships and not request.public_workspace %}
       {% include "components/dialog.html" with dialog_id="workspace-dialog" dialog_title="Choose workspace" dialog_content="workspace/select_form.html" %}
     {% endif %}
   {% else %}

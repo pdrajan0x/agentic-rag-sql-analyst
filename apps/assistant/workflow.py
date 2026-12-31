@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Literal, Protocol
 
 from django.db import DatabaseError
+from django.db.models import Count
 from django.utils.timezone import localdate
 
 from apps.accounts.models import Membership
@@ -23,7 +24,7 @@ from apps.commerce.models import Dataset, Order
 from apps.knowledge.evaluation import ReturnPolicyComparison, compare_approved_returns
 from apps.knowledge.retrieval import PolicySearchResult, search_documents
 
-from .budget import InvestigationBudget, InvestigationLimit
+from .budget import MAX_ANALYTICS_QUERIES, InvestigationBudget, InvestigationLimit
 from .conversation import SalesContext
 from .metric_routing import ClarificationNeeded, MetricRequest, resolve_metric, resolve_sales_followup, wants_sales_explanation
 from .plans import PLAN_SCHEMA, InvalidPlan, NumericClaim, decode_plan
@@ -77,11 +78,20 @@ class Investigation:
     sql_template: str | None = None
     query_duration_ms: int | None = None
     source_note: str | None = None
+    prior_outputs: tuple = ()
 
 
 def _require_analyst(user_id, workspace_id):
     membership = Membership.objects.filter(user_id=user_id, workspace_id=workspace_id, user__is_active=True).first()
     require_capability(membership, Capability.ASK)
+
+
+def _order_counts(*, workspace_id, snapshot):
+    return tuple(
+        Order.objects.filter(workspace_id=workspace_id, placed_at__lte=snapshot)
+        .values("shipping_city").annotate(total=Count("pk")).order_by("-total", "shipping_city")
+        .values_list("shipping_city", "total")[:ROW_LIMIT + 1]
+    )
 
 
 def _shipping_cities(*, workspace_id, snapshot):
@@ -104,7 +114,8 @@ def _policy_answer(*, user_id, workspace_id, question, request, snapshot, broker
 
     scope.update(event_on=request.event_on, document_id=request.document_id)
     try:
-        embedding = broker.embed_policy_question(question, **scope)
+        with budget.step("Prepare policy search"):
+            embedding = broker.embed_policy_question(question, **scope)
     except ProviderError:
         embedding = None
     namespace, vector = embedding or (None, None)
@@ -158,7 +169,8 @@ def _metric_answer(dataset: Dataset, request: MetricRequest, snapshot: datetime,
     )
     if not explain or not displayed:
         return answer
-    answer = replace(answer, sales_change=reconcile_sales(displayed))
+    with budget.step("Reconcile sales, discounts and refunds"):
+        answer = replace(answer, sales_change=reconcile_sales(displayed))
     try:
         alerts = budget.reviewed_query(
             count_stock_alerts, workspace_id=dataset.workspace_id, prior_month=request.prior_month,
@@ -222,7 +234,8 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget, catal
         context = budget.read(catalog_search, user_id=user_id, workspace_id=workspace_id, question=question, executable_only=True)
         _require_analyst(user_id, workspace_id)
         try:
-            embedding = broker.embed_question(question)
+            with budget.step("Prepare catalog search"):
+                embedding = broker.embed_question(question)
         except ProviderError:
             embedding = None
         if embedding is not None:
@@ -249,8 +262,9 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget, catal
         budget.remaining()
         _require_analyst(user_id, workspace_id)
         try:
-            reply = broker.generate(_generation_request(question, snapshot, context, diagnostic))
-            plan = decode_plan(reply.content)
+            with budget.step("Correct SQL plan" if attempt else "Plan the query"):
+                reply = broker.generate(_generation_request(question, snapshot, context, diagnostic))
+                plan = decode_plan(reply.content)
         except ProviderUnavailable as exc:
             message = "Free AI is temporarily unavailable. Use a reviewed report or try again later."
             if not getattr(exc, "configured", True):
@@ -269,11 +283,14 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget, catal
             return Investigation("clarification", "Which reporting measure and time range should I use?", **evidence)
         _require_analyst(user_id, workspace_id)
         try:
-            result = execute_exploratory_query(
-                workspace_id=workspace_id, query=plan.sql, parameters=plan.parameters,
-                allowed_relations=allowed, allow_join=allow_join, snapshot=snapshot,
-                timeout_seconds=budget.begin_query(),
-            )
+            with budget.step("Validate and execute reporting SQL") as step:
+                result = execute_exploratory_query(
+                    workspace_id=workspace_id, query=plan.sql, parameters=plan.parameters,
+                    allowed_relations=allowed, allow_join=allow_join, snapshot=snapshot,
+                    timeout_seconds=budget.begin_query(),
+                )
+                step["database"] = result.database
+                step["tables"] = sorted(set(re.findall(r"reporting\.\w+", result.sql_template or "")))
         except (AnalyticsRepairable, CorrectableQuery):
             if attempt == 0:
                 diagnostic = "Use the approved column names and ensure every selected column is grouped or aggregated."
@@ -300,24 +317,64 @@ def investigate(
     explain_filters: bool = False, catalog_search=None,
 ) -> Investigation:
     budget = budget or InvestigationBudget()
-    _require_analyst(user_id, workspace_id)
+    with budget.step("Check workspace access"):
+        _require_analyst(user_id, workspace_id)
     if not isinstance(question, str) or not question.strip() or len(question) > MAX_QUESTION_LENGTH or "\x00" in question:
         return Investigation("rejected", f"Enter a question of up to {MAX_QUESTION_LENGTH} characters.", failure_category="invalid_question")
     question = question.strip()
     if not filters and _GREETING.fullmatch(question):
         return Investigation("clarification", "Try “List all the cities” or ask about net sales.")
-    if not filters and _RECORD_CHANGE.search(question):
+    questions = [question] if filters else re.split(r"[,;]?\s+(?:and\s+)?then\s+", question, flags=re.I)
+    if len(questions) > MAX_ANALYTICS_QUERIES:
+        return Investigation("clarification", "Choose up to four analysis steps at a time.")
+    if any(_RECORD_CHANGE.search(part) for part in questions):
         return Investigation("rejected", "Ask is read-only. Phrase your question as a request to inspect existing records.",
                              failure_category="read_only")
+    prior_outputs = []
     try:
-        result = _run_investigation(
-            user_id, workspace_id, question, broker, ranking, previous, filters, budget, explain_filters,
-            catalog_search or search_catalog,
-        )
+        for index, part in enumerate(questions):
+            result = _run_investigation(
+                user_id, workspace_id, part, broker, ranking if index == 0 else "", previous, filters,
+                budget, explain_filters, catalog_search or search_catalog,
+            )
+            if result.status != "answered" or index == len(questions) - 1:
+                break
+            if result.policy_search or result.return_comparison:
+                result = replace(result, limitation="Run the remaining questions separately after a policy check.")
+                break
+            prior_outputs.append(result)
+            previous = result.sales_context or previous
     except InvestigationLimit as limit:
         result = Investigation("unavailable", str(limit), failure_category="investigation_limit")
-    _require_analyst(user_id, workspace_id)
-    return result
+    with budget.step("Verify result access"):
+        _require_analyst(user_id, workspace_id)
+    return replace(result, prior_outputs=tuple(prior_outputs))
+
+
+def _sales_and_returns(text, dataset, snapshot, ranking, user_id, budget):
+    """Use a sales ranking as the city scope for a dependent return check."""
+    if not all(term in text for term in ("cities", "sales", "approved", "return", "late")):
+        return None
+    parts = re.split(r"(?:,?\s+and\s+|[?;]\s*)(?=[^?;]*approved[^?;]*return)", text, maxsplit=1)
+    if len(parts) != 2 or "sales" not in parts[0] or "late" not in parts[1]:
+        return None
+    metric = budget.read(resolve_metric, question=parts[0], ranking=ranking, dataset=dataset)
+    if not metric:
+        return None
+    sales = _metric_answer(dataset, metric, snapshot, budget)
+    if not sales.rows:
+        return sales
+    followup = budget.read(
+        resolve_policy, question=parts[1] + " in those cities", dataset=dataset,
+        previous=sales.sales_context, default_date=snapshot.date(),
+    )
+    if not isinstance(followup, ReturnQuestion):
+        raise ClarificationNeeded("Which approved returns should I check for the ranked cities?")
+    report = budget.reviewed_query(
+        compare_approved_returns, user_id=user_id, workspace_id=dataset.workspace_id,
+        order_month=followup.order_month, cities=followup.cities, category_slug=followup.category_slug,
+    )
+    return replace(sales, return_comparison=report)
 
 
 def _run_investigation(user_id, workspace_id, question, broker, ranking, previous, filters, budget, explain_filters, catalog_search):
@@ -326,6 +383,18 @@ def _run_investigation(user_id, workspace_id, question, broker, ranking, previou
     if previous and previous.snapshot != snapshot:
         previous = None
     try:
+        if not filters and dataset:
+            text = question.casefold().strip(" .?!")
+            if re.fullmatch(r"(?:how many orders|(?:show |count )?(?:total )?orders|order counts?) (?:by|per|in each) (?:shipping )?city", text):
+                rows = budget.reviewed_query(_order_counts, workspace_id=workspace_id, snapshot=snapshot)
+                return Investigation(
+                    "answered", "Order volume by city", ("City", "Orders"), rows[:ROW_LIMIT],
+                    truncated=len(rows) > ROW_LIMIT, snapshot=snapshot,
+                    source_note="All order statuses, grouped by shipping city through the data snapshot.",
+                )
+            combined = _sales_and_returns(text, dataset, snapshot, ranking, user_id, budget)
+            if combined is not None:
+                return combined
         if not filters:
             policy = budget.read(
                 resolve_policy, question=question, dataset=dataset, previous=previous,

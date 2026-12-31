@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 22  |  2026-12-31  |  P12 manual SQL
+Revision 23  |  2026-12-31  |  P12 public analytics workspace
 Current milestone   P10 offline evaluation and the recurring Free Railway
                     demo are verified. Hosted CI and live AI checks are pending.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -952,6 +952,8 @@ P12   Optional extensions after release
      individually. Record the measured problem each is meant to solve.
 12.4  [DONE]  Provide an analyst SQL page for read-only queries and tabular results.
      Use the existing restricted reporting gateway and active dataset snapshot.
+12.5  [ACTIVE]  Publish session-private analysis without a sign-in screen.
+     Add an overview, searchable schema, SQL tabs and multi-step Ask evidence.
 Pass Each enabled extension has tests and a before/after measurement. Leave
      unused extensions DEFERRED. Preserve the two-service baseline by default.
 
@@ -1829,3 +1831,31 @@ the full-page submission with JavaScript disabled.
 https://base-ui.com/react/components/field
 https://docs.railway.com/infrastructure-as-code
 https://docs.railway.com/pricing/free-plan
+
+D-018 | 2026-12-31 | P12 | Public analytics workspace
+The published site opens on Commerce overview. The deployment publishes
+only the primary seed 42 demo dataset. Local development uses Tiny A.
+Visitors browse as a restricted reader. Ask reserves a session-specific
+analyst with an unusable password. Saved reports, evidence and history
+are private to that session. Public routes omit account administration.
+The role-specific test suite loads its own account fixture URLs.
+
+The overview aggregates orders by city and month through the snapshot.
+The schema page describes all 35 commerce tables and both reporting views.
+The editor retains drafts in session storage and holds results in memory.
+It uses the existing read-only gateway. Examples cover category net sales,
+refund exposure and discounts. The project pick-ui-library review selected
+Shiki for SQL highlighting and Base UI Field for accessible form behavior.
+Django, HTMX, local Lucide icons, Inter and Chart.js render the dark interface.
+Design reference https://dribbble.com/shots/24839453-Audience-overview-Untitled-UI
+
+Ask offers one-click questions, records elapsed time by stage, and lists
+the actual data sources and parameterized business SQL. The existing
+four-query and 20-second limits apply across sequential requests separated
+by “then”. The ranked sales and returns analysis passes the selected cities,
+month and category into the approved return policy check. Live providers
+remain disabled pending free-plan verification.
+
+The local build, Django check, restricted SQL examples and 44 focused tests
+passed, including the Chromium suite. A separate guest browser ran all seven
+suggestions and verified that a second session could not open a saved report.

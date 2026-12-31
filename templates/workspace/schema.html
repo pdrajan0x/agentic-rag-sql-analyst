@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Database schema | Database Analyst{% endblock %}
+{% block workspace_content %}
+<header class="page-heading"><h1>Database schema</h1>
+<p>{{ table_count }} business tables · {{ view_count }} queryable reporting views</p></header>
+<div class="field"><label for="schema-search">Find a table or column</label>
+<input type="search" id="schema-search" placeholder="Search by name or description"></div>
+<div class="content-stack" id="schema-list">
+  {% for name, description, columns, queryable in tables %}
+    <details class="surface schema-entry" {% if forloop.first %}open{% endif %}>
+      <summary><strong>{{ name }}</strong> <small>{{ columns|length }} columns{% if queryable %} · SQL view{% endif %}</small>
+        <p>{{ description }}</p></summary>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="{{ name }}">
+        <table class="data-table"><thead><tr><th>Column</th><th>Type</th><th>Description</th></tr></thead>
+        <tbody>{% for column, kind, note in columns %}<tr><td><code>{{ column }}</code></td><td>{{ kind }}</td><td>{{ note }}</td></tr>{% endfor %}</tbody></table>
+      </div>
+    </details>
+  {% endfor %}
+  <p id="schema-empty" hidden>No matching tables or columns.</p>
+</div>
+{% endblock %}

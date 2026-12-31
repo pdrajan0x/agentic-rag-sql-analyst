@@ -10,7 +10,7 @@
   {% elif not may_ask %}
     {% include "components/empty_state.html" with heading="Viewer access" description="Your role can use standard reports." action_url=report_url action_label="Open net sales report" %}
   {% else %}
-    <section class="surface" aria-label="Ask a question">
+    <section class="surface ask-editor" aria-label="Ask a question">
       {% if dataset %}
       <p class="report-meta">
         {% if earliest_order %}Orders from {{ earliest_order|date:"j F Y" }} · {% endif %}Snapshot {{ dataset.snapshot|date:"j F Y" }} · Asia/Kolkata
@@ -32,9 +32,6 @@
       </form>
     </section>
     {% if context_status %}<p id="ask-context-status" class="notice" role="status" tabindex="-1">{{ context_status }}</p>{% endif %}
-    {% if sales_context %}
-      {% include "workspace/ask_context.html" %}
-    {% endif %}
     {% if answer %}
       <section class="surface report-result" aria-labelledby="ask-finding">
         <div class="report-heading">
@@ -61,7 +58,10 @@
             </fieldset>
           </form>
         {% endif %}
+        {% include "workspace/analysis_steps.html" %}
+        {% include "workspace/intermediate_results.html" with outputs=answer.prior_outputs %}
         {% if answer.rows %}
+          <h3>Query output</h3>
           {% include "workspace/ask_table.html" with table_label="Question results" %}
         {% endif %}
         {% if sales_effects %}{% include "workspace/sales_explanation.html" %}{% endif %}
@@ -117,5 +117,20 @@
       </section>
       {% if investigation_run and show_run_evidence %}{% include "workspace/run_evidence_dialog.html" with run_id=investigation_run.pk %}{% endif %}
     {% endif %}
+    {% if sales_context %}{% include "workspace/ask_context.html" %}{% endif %}
+    <section class="suggestions">
+      <h2>Suggested questions</h2>
+      <div>
+        {% for prompt in suggestions %}
+          <form method="post" action="{% url 'workspace:ask' %}" hx-post="{% url 'workspace:ask' %}" hx-target="#ask-panel"
+                hx-swap="outerHTML" hx-sync="#ask-panel:drop" hx-disabled-elt="find button">
+            {% csrf_token %}
+            <input type="hidden" name="context_token" value="{{ context_token }}">
+            <input type="hidden" name="question" value="{{ prompt }}">
+            <button type="submit">{{ prompt }}<i data-lucide="arrow-up-right"></i></button>
+          </form>
+        {% endfor %}
+      </div>
+    </section>
   {% endif %}
 </div>

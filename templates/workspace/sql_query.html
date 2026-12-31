@@ -5,6 +5,18 @@
     <h1>SQL query</h1>
     <p>Run a read-only PostgreSQL query on your workspace data.</p>
   </header>
+  {% if form %}
+    <fieldset id="query-tabs" hidden data-workspace="{{ membership.workspace_id }}">
+      <legend class="sr-only">Query tabs</legend>
+      <div class="drafts"></div>
+      <button type="button" class="btn btn-secondary" data-new aria-label="New query">+</button>
+      <select aria-label="Open an example query">
+        <option value="">Example queries</option>
+        {% for example in examples %}<option value="{{ forloop.counter0 }}">{{ example.title }}</option>{% endfor %}
+      </select>
+    </fieldset>
+    {{ examples|json_script:"query-examples" }}
+  {% endif %}
   {% include "workspace/sql_query_panel.html" %}
   <p id="sql-request-error" class="notice notice-error" role="alert" hidden></p>
 {% endblock %}

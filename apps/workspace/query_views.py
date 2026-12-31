@@ -17,6 +17,53 @@ from apps.commerce.models import Dataset
 from .views import workspace_context
 
 
+EXAMPLES = [
+    {
+        "title": "Category revenue", "params": '{"status": "completed"}',
+        "query": """WITH credits AS (
+    SELECT line_id, SUM(amount) AS refunded
+    FROM reporting.refund_allocations
+    GROUP BY line_id
+)
+SELECT o.category_slug,
+       SUM(o.quantity * o.unit_price - o.line_discount
+           - COALESCE(c.refunded, 0)) AS net_sales
+FROM reporting.order_lines AS o
+LEFT JOIN credits AS c ON o.line_id = c.line_id
+WHERE o.order_status = :status
+GROUP BY o.category_slug
+ORDER BY net_sales DESC;""",
+    },
+    {
+        "title": "Refund exposure", "params": '{"status": "completed"}',
+        "query": """WITH credits AS (
+    SELECT line_id, SUM(amount) AS refunded
+    FROM reporting.refund_allocations
+    GROUP BY line_id
+)
+SELECT o.city, COUNT(*) AS completed_lines,
+       COUNT(c.line_id) AS refunded_lines,
+       SUM(COALESCE(c.refunded, 0)) AS total_refunds
+FROM reporting.order_lines AS o
+LEFT JOIN credits AS c ON o.line_id = c.line_id
+WHERE o.order_status = :status
+GROUP BY o.city
+ORDER BY total_refunds DESC;""",
+    },
+    {
+        "title": "Discount analysis", "params": '{"status": "completed", "minimum": 2}',
+        "query": """SELECT city, category_slug, SUM(quantity) AS units,
+       SUM(line_discount) AS discounts,
+       ROUND(AVG(unit_price), 2) AS average_unit_price
+FROM reporting.order_lines
+WHERE order_status = :status
+GROUP BY city, category_slug
+HAVING SUM(quantity) >= :minimum
+ORDER BY discounts DESC, city, category_slug;""",
+    },
+]
+
+
 class QueryForm(forms.Form):
     query = forms.CharField(
         label="SQL query", max_length=4096,
@@ -57,7 +104,7 @@ def sql_query(request):
     elif dataset:
         form = QueryForm(request.POST if submitted else None, label_suffix="")
         context.update(
-            form=form, snapshot=dataset.snapshot, row_limit=ROW_LIMIT,
+            form=form, snapshot=dataset.snapshot, row_limit=ROW_LIMIT, examples=EXAMPLES,
             relations=tuple((f"{REPORTING_SCHEMA}.{name}", columns) for name, columns in REPORTING_COLUMNS.items()),
         )
         if form.is_valid():

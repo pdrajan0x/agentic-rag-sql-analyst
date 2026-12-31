@@ -20,11 +20,12 @@
       borderRadius: 4,
       maxBarThickness: 44,
     });
+    Chart.defaults.color = "#bac2d4";
     new Chart(canvas, {
       type: "bar",
       data: {
         labels: cities,
-        datasets: [series(prior, "#94a3b8"), series(current, "#1d4ed8")],
+        datasets: [series(prior, "#94a3b8"), series(current, "#af94ff")],
       },
       options: {
         animation: false,

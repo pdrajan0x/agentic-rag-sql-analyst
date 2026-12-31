@@ -3,6 +3,8 @@ from time import monotonic
 from django.db import OperationalError, connection, transaction
 from psycopg.errors import QueryCanceled
 
+from .steps import STAGES, record_sources, timed_step
+
 MAX_ANALYTICS_QUERIES = 4
 INVESTIGATION_SECONDS = 20
 STATEMENT_SECONDS = 3
@@ -19,6 +21,10 @@ class InvestigationBudget:
         self.clock = clock
         self.deadline = clock() + seconds
         self.queries = 0
+        self.steps = []
+
+    def step(self, label):
+        return timed_step(self.steps, label)
 
     def remaining(self):
         remaining = self.deadline - self.clock()
@@ -38,6 +44,11 @@ class InvestigationBudget:
         return self.read(service, **kwargs)
 
     def read(self, service, **kwargs):
+        label = STAGES.get(getattr(service, "__name__", ""), "Read reporting data")
+        with self.step(label) as step:
+            return self._read(service, step, **kwargs)
+
+    def _read(self, service, step, **kwargs):
         self.remaining()
 
         def set_timeout(execute, sql, params, many, context):
@@ -46,7 +57,11 @@ class InvestigationBudget:
             milliseconds = max(1, int(min(STATEMENT_SECONDS, self.remaining()) * 1000))
             with connection.connection.cursor() as timeout_cursor:
                 timeout_cursor.execute("SELECT set_config('statement_timeout', %s, true)", (str(milliseconds),))
-            return execute(sql, params, many, context)
+            started = monotonic()
+            try:
+                return execute(sql, params, many, context)
+            finally:
+                record_sources(step, sql, round((monotonic() - started) * 1000, 2))
 
         try:
             with transaction.atomic(), connection.cursor() as cursor:

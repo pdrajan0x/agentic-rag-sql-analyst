@@ -1,16 +1,18 @@
-<a href="{% url 'workspace:ask' %}"{% if request.resolver_match.url_name == "ask" %} aria-current="page"{% endif %}>Ask</a>
+{% if may_read_reports %}<a href="{% url 'workspace:overview' %}"{% if request.resolver_match.url_name == "overview" %} aria-current="page"{% endif %}><i data-lucide="layout-dashboard"></i>Overview</a>{% endif %}
+<a href="{% url 'workspace:ask' %}"{% if request.resolver_match.url_name == "ask" %} aria-current="page"{% endif %}><i data-lucide="sparkles"></i>Ask</a>
 {% if may_inspect_sql %}
-  <a href="{% url 'workspace:sql_query' %}"{% if request.resolver_match.url_name == "sql_query" %} aria-current="page"{% endif %}>SQL query</a>
+  <a href="{% url 'workspace:sql_query' %}"{% if request.resolver_match.url_name == "sql_query" %} aria-current="page"{% endif %}><i data-lucide="square-terminal"></i>SQL query</a>
+  <a href="{% url 'workspace:schema' %}"{% if request.resolver_match.url_name == "schema" %} aria-current="page"{% endif %}><i data-lucide="columns-3"></i>Schema</a>
 {% endif %}
 {% if may_read_reports %}
-  <a href="{% url 'workspace:saved_reports' %}"{% if request.resolver_match.url_name == "saved_reports" or request.resolver_match.url_name == "net_sales" %} aria-current="page"{% endif %}>Reports</a>
+  <a href="{% url 'workspace:saved_reports' %}"{% if request.resolver_match.url_name == "saved_reports" or request.resolver_match.url_name == "net_sales" %} aria-current="page"{% endif %}><i data-lucide="chart-no-axes-combined"></i>Reports</a>
 {% endif %}
 {% if may_ask %}
-  <a href="{% url 'workspace:run_history' %}"{% if request.resolver_match.url_name == "run_history" %} aria-current="page"{% endif %}>History</a>
+  <a href="{% url 'workspace:run_history' %}"{% if request.resolver_match.url_name == "run_history" %} aria-current="page"{% endif %}><i data-lucide="history"></i>History</a>
 {% endif %}
 {% if may_read_reports %}
-  <a href="{% url 'workspace:catalog' %}"{% if request.resolver_match.url_name == "catalog" %} aria-current="page"{% endif %}>Data catalog</a>
+  <a href="{% url 'workspace:catalog' %}"{% if request.resolver_match.url_name == "catalog" %} aria-current="page"{% endif %}><i data-lucide="book-open"></i>Data catalog</a>
 {% endif %}
 {% if may_manage %}
-  <a href="{% url 'workspace:workspace_settings' %}"{% if request.resolver_match.url_name == "workspace_settings" or request.resolver_match.url_name == "access" or request.resolver_match.url_name == "policy_rules" or request.resolver_match.url_name == "policy_approve" %} aria-current="page"{% endif %}>Settings</a>
+  <a href="{% url 'workspace:workspace_settings' %}"{% if request.resolver_match.url_name == "workspace_settings" or request.resolver_match.url_name == "access" or request.resolver_match.url_name == "policy_rules" or request.resolver_match.url_name == "policy_approve" %} aria-current="page"{% endif %}><i data-lucide="settings"></i>Settings</a>
 {% endif %}

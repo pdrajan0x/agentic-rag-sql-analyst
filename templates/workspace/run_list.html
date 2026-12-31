@@ -30,7 +30,7 @@
                 {% if item.owner_id == request.user.pk %}{{ item.question }}{% else %}Saved investigation{% endif %}
               </a>
               <p class="report-meta wrap-anywhere">
-                {{ item.owner.get_username|default:"Former member" }}
+                {% if request.public_workspace %}Your session{% else %}{{ item.owner.get_username|default:"Former member" }}{% endif %}
                 {% if item.saved_at %} · Saved {{ item.saved_at|date:"j F Y, H:i" }} IST{% endif %}
               </p>
             </div>

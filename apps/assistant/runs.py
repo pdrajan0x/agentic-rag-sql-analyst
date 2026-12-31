@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from math import isfinite
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.http import Http404
@@ -83,6 +84,8 @@ def _visible_runs(user_id, workspace_id, *, saved, search="", status=""):
     runs = InvestigationRun.objects.filter(workspace_id=workspace_id).filter(Exists(active)).alias(
         current_admin=Exists(admins), restricted_source=Exists(restricted_sources), current_analyst=Exists(analysts),
     ).filter(Q(current_admin=True) | Q(admin_only=False, restricted_source=False))
+    if settings.PUBLIC_WORKSPACE:
+        runs = runs.filter(owner_id=user_id)
     if saved is True:
         runs = runs.filter(saved_at__isnull=False)
     elif saved is False:
@@ -147,6 +150,12 @@ def _snapshot_result(result, attribution):
     change = result.sales_change
     return {
         "message": result.message,
+        "prior_outputs": [
+            {"message": item.message, "columns": item.columns, "rows": _snapshot_rows(item.columns, item.rows)[0],
+             "source_note": item.source_note or (item.metric.description if item.metric else ""),
+             "truncated": item.truncated}
+            for item in result.prior_outputs
+        ],
         "columns": columns,
         "rows": rows,
         "decimal_columns": decimal_columns,
@@ -226,6 +235,7 @@ def _trace_details(result, attempt_details, duration_ms, trace):
     failure = trace.get("failure_category") or getattr(result, "failure_category", None)
     return {
         "duration_ms": _trace_count(duration_ms),
+        "steps": trace.get("steps", []),
         "query_duration_ms": _trace_count(trace.get("query_duration_ms")),
         "row_count": len(result.rows),
         "schema_source_ids": sorted({key for key in schema_sources if isinstance(key, str) and key in SCHEMA_REFERENCES}),

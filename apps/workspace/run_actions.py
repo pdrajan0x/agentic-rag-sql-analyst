@@ -24,7 +24,8 @@ def can_rerun(snapshot):
     metric = snapshot.result.get("metric") or {}
     return bool(
         snapshot.run.saved_at and metric.get("id") == NET_SALES.id and metric.get("version") == NET_SALES.version
-        and snapshot.result.get("filters"),
+        and snapshot.result.get("filters") and not snapshot.result.get("return_comparison")
+        and not snapshot.result.get("prior_outputs"),
     )
 
 

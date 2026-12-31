@@ -1,10 +1,12 @@
 from django.urls import path
 
-from . import catalog_views, policy_views, query_views, report_views, run_actions, settings_views, views
+from . import catalog_views, data_views, policy_views, query_views, report_views, run_actions, settings_views, views
 
 app_name = "workspace"
 
 urlpatterns = [
+    path("overview/", data_views.overview, name="overview"),
+    path("schema/", data_views.schema, name="schema"),
     path("ask/", views.ask, name="ask"),
     path("query/", query_views.sql_query, name="sql_query"),
     path("catalog/", catalog_views.catalog, name="catalog"),

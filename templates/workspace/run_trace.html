@@ -1,5 +1,6 @@
 <details class="report-definition">
   <summary>Technical trace</summary>
+  {% if evidence.trace.steps %}{% include "workspace/analysis_steps.html" with steps=evidence.trace.steps elapsed=evidence.trace.duration_ms trace_only=True %}{% endif %}
   <dl class="space-y-2">
     <div><dt class="font-medium">Duration</dt><dd>{{ evidence.trace.duration_ms }} ms</dd></div>
     {% if evidence.trace.query_duration_ms != None %}<div><dt class="font-medium">Query duration</dt><dd>{{ evidence.trace.query_duration_ms }} ms</dd></div>{% endif %}

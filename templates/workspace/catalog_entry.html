@@ -26,10 +26,10 @@
     <section class="surface" aria-labelledby="catalog-relationships-heading">
       <h3 id="catalog-relationships-heading" class="font-semibold">Verified relationships</h3>
       <figure class="grid justify-items-center gap-2 rounded-lg bg-canvas p-4 text-sm" aria-hidden="true">
-        <span class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 font-medium text-primary">{{ entry.title }}</span>
+        <span class="rounded-lg border border-primary bg-panel px-3 py-2 font-medium text-primary">{{ entry.title }}</span>
         <span class="h-3 border-l border-muted"></span>
         <div class="flex flex-wrap justify-center gap-2 border-t border-muted pt-2">
-          {% for neighbor in entry.neighbors %}<span class="rounded-lg border border-divider bg-white px-3 py-2">{{ neighbor.title }}</span>{% endfor %}
+          {% for neighbor in entry.neighbors %}<span class="rounded-lg border border-divider bg-panel px-3 py-2">{{ neighbor.title }}</span>{% endfor %}
         </div>
       </figure>
       <ul class="divide-y divide-divider">

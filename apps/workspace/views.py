@@ -34,6 +34,10 @@ from .services import LastWorkspaceAdminError, change_membership
 
 def workspace_context(request):
     memberships = list(memberships_for(request.user))
+    if getattr(request, "public_workspace", False):
+        memberships = [item for item in memberships if item.workspace_id == request.session[WORKSPACE_SESSION_KEY]]
+        for item in memberships:
+            item.workspace.name = "Commerce analytics"
     membership = active_membership(request, memberships)
     return {
         "memberships": memberships,
@@ -113,11 +117,13 @@ def ask(request):
                     fields["category"] or None, fields["city"] or None,
                 )
             started = monotonic()
-            broker = start_broker(synthetic=membership.workspace.is_synthetic, deadline=budget.deadline)
+            with budget.step("Prepare analysis"):
+                broker = start_broker(synthetic=membership.workspace.is_synthetic, deadline=budget.deadline)
             result = investigate(
                 user_id=user_id, workspace_id=workspace_id, question=question, ranking=ranking, broker=broker,
                 previous=sales, filters=filters, budget=budget,
             )
+            elapsed = round((monotonic() - started) * 1000, 2)
             try:
                 context["investigation_run"] = capture_run(
                     user_id=user_id, workspace_id=workspace_id, question=question, result=result,
@@ -151,11 +157,27 @@ def ask(request):
                 )
             context.update(
                 answer=result, answer_rows=rows, provider_attempts=broker.attempts,
+                steps=budget.steps, elapsed=elapsed,
                 show_run_evidence=result.status == "answered" or bool(
                     result.schema_source_ids or result.policy_search or broker.attempts
                 ),
             )
-        context.update(sales_context=sales, filter_form=filter_form, context_token=_context_token(record))
+        suggestions = [
+            "How many orders per city?",
+            "Compare net sales by city in November 2025 versus October 2025, then apply electronics only",
+            "Which cities had the highest net sales in November 2025?",
+            "Why did net sales fall in Mumbai for electronics in November 2025 versus October 2025?",
+            "Which cities had the largest electronics net sales declines in November 2025 versus October 2025, and how many approved returns were late?",
+            "What was the RET-ELEC policy on 24 November 2025?",
+            "List all the cities",
+        ]
+        if sales and sales.cities:
+            suggestions.insert(0, "Using those cities and the same category, how many approved returns were late?")
+            suggestions.insert(0, "Apply electronics only")
+        context.update(
+            sales_context=sales, filter_form=filter_form, context_token=_context_token(record),
+            suggestions=[prompt for prompt in suggestions if prompt != form["question"].value()],
+        )
     is_fragment = request.headers.get("HX-Request") == "true" and (
         request.headers.get("HX-History-Restore-Request") != "true"
     )

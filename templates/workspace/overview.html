@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Commerce overview | Database Analyst{% endblock %}
+{% block page_scripts %}
+<script defer src="{% static 'dist/chart.umd.js' %}"></script>
+<script defer src="{% static 'src/overview.js' %}"></script>
+{% endblock %}
+{% block workspace_content %}
+<header class="report-heading"><div class="page-heading"><h1>Commerce overview</h1>
+<p>Orders and customers by shipping destination{% if dataset %} · Through {{ dataset.snapshot|date:"j F Y" }}{% endif %}</p></div>
+{% if may_ask %}<a class="btn btn-primary" href="{% url 'workspace:ask' %}"><i data-lucide="sparkles"></i>Ask a question</a>{% endif %}</header>
+{% if dataset %}
+<div class="kpi-grid">
+{% for label, value, key in cards %}
+  <section class="surface kpi"><h2>{{ label }}</h2><div><strong>{{ value }}</strong><span><canvas data-series="{{ key }}" aria-hidden="true"></canvas></span></div></section>
+{% endfor %}
+</div>
+<section class="surface"><div class="report-heading"><h2>Monthly order volume</h2>
+<div class="legend"><span>All orders</span><span>Completed</span></div></div>
+<div class="volume-chart"><canvas id="volume" role="img" aria-label="Monthly orders and completed orders"></canvas></div>
+{{ chart|json_script:"orders-data" }}
+</section>
+<section class="surface"><h2>Performance by city</h2>
+<div class="table-scroll" role="region" aria-label="City performance" tabindex="0">
+<table class="data-table"><thead><tr><th>City</th><th>Orders</th><th>Completed</th><th>Customers</th></tr></thead>
+<tbody>{% for city in cities %}<tr><td>{{ city.shipping_city }}</td><td>{{ city.orders }}</td><td>{{ city.completed }}</td><td>{{ city.customers }}</td></tr>{% empty %}<tr><td colspan="4">No orders in this period.</td></tr>{% endfor %}</tbody></table></div></section>
+{% else %}<p>No order data available.</p>{% endif %}
+{% endblock %}

@@ -1,3 +1,4 @@
+{% include "workspace/intermediate_results.html" with outputs=result.prior_outputs %}
 {% if result.findings %}
   <ul class="list-disc space-y-1 ps-5">{% for finding in result.findings %}<li class="wrap-anywhere">{{ finding }}</li>{% endfor %}</ul>
 {% endif %}

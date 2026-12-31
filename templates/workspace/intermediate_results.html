@@ -1,0 +1,12 @@
+{% for item in outputs %}
+  <section class="content-stack min-w-0">
+    <h3>{{ item.message }}</h3>
+    {% if item.source_note or item.metric %}<p class="report-meta">{% firstof item.source_note item.metric.description %}</p>{% endif %}
+    {% if item.schema_source_ids %}<p class="report-meta">Catalog sources · {{ item.schema_source_ids|join:", " }}</p>{% endif %}
+    {% if item.sql_template %}<details class="analysis-steps"><summary>Reporting SQL</summary><pre><code data-sql>{{ item.sql_template }}</code></pre></details>{% endif %}
+    {% if item.rows %}
+      {% include "workspace/sql_query_table.html" with result=item table_label="Intermediate query results" %}
+    {% endif %}
+    {% if item.truncated %}<p class="report-meta">The result reached the display limit.</p>{% endif %}
+  </section>
+{% endfor %}

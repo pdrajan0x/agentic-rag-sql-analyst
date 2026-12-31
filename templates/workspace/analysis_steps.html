@@ -1,0 +1,23 @@
+<section class="analysis-steps" aria-label="Analysis details">
+  <div class="report-heading"><h3>Analysis details</h3><small>{{ elapsed }} ms total</small></div>
+  {% if not trace_only %}
+  {% if answer.metric %}<p><strong>{{ answer.metric.name }} v{{ answer.metric.version }}</strong> · {{ answer.metric.description }}</p>{% endif %}
+  {% if answer.source_note %}<p>{{ answer.source_note }}</p>{% endif %}
+  {% if answer.schema_source_ids %}<p>Catalog sources · {{ answer.schema_source_ids|join:", " }}</p>{% endif %}
+  {% for citation in answer.return_comparison.citations %}<p>{{ citation.title }} · v{{ citation.version }} · {{ citation.section }}</p>{% endfor %}
+  {% for citation in answer.policy_search.citations %}<p>{{ citation.title }} · v{{ citation.version }} · {{ citation.section }}</p>{% endfor %}
+  {% endif %}
+  <ol>
+  {% for step in steps %}
+    <li>
+      <div><span>{{ step.label }}{% if step.failed %} · Incomplete{% endif %}</span><time>{{ step.ms }} ms</time></div>
+      {% if step.database %}<p>PostgreSQL · {{ step.database }}{% if step.tables %} · {{ step.tables|join:", " }}{% endif %}</p>{% endif %}
+      {% for statement in step.statements %}
+        <details><summary>View SQL · {{ statement.ms }} ms</summary><pre><code data-sql>{{ statement.sql }}</code></pre></details>
+      {% endfor %}
+    </li>
+  {% endfor %}
+  </ol>
+  {% if answer.sql_template %}<details><summary>Reporting SQL</summary><pre><code data-sql>{{ answer.sql_template }}</code></pre></details>{% endif %}
+  {% if not trace_only and not answer.metric and not answer.source_note and not answer.policy_search and not answer.return_comparison and not answer.schema_source_ids %}<p>No business definition or policy was applied.</p>{% endif %}
+</section>
