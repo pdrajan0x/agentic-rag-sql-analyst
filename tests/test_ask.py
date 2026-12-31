@@ -141,9 +141,8 @@ def test_monthly_ai_sql_and_independent_order_check(demo, ask_workspace, order_c
     def reply(*args, **kwargs):
         request = json.loads(kwargs["body"])
         prompts.append(request["messages"][-1]["content"])
-        content = "incomplete-private" if len(prompts) == 1 else json.dumps({
-            "route": "query", "sql": sql, "parameters": [], "claims": [], "narrative": None, "clarification": None,
-        })
+        assert request["response_format"]["json_schema"]["required"] == ["sql", "parameters"]
+        content = "incomplete-private" if len(prompts) == 1 else json.dumps({"sql": sql, "parameters": []})
         return {"choices": [{"message": {"content": content}}]}
 
     def execute(*, query, parameters, allowed_relations, allow_join, snapshot, **kwargs):

@@ -17,16 +17,12 @@ _STRING = {"type": "string"}
 _NULLABLE_TEXT = {"type": ["string", "null"]}
 _KINDS = ("text", "integer", "decimal", "boolean", "date", "timestamp", "null")
 PLAN_SCHEMA = _object({
-    "route": {"type": "string", "enum": ["query", "clarification"]},
     "sql": _NULLABLE_TEXT,
     "parameters": {"type": "array", "items": _object({
         "name": _STRING,
         "kind": {"type": "string", "enum": list(_KINDS)},
         "value": _NULLABLE_TEXT,
     })},
-    "claims": {"type": "array", "items": _object({"row": {"type": "integer"}, "column": _STRING, "value": _STRING})},
-    "narrative": _NULLABLE_TEXT,
-    "clarification": _NULLABLE_TEXT,
 })
 
 _DECIMAL = re.compile(r"-?[0-9]{1,28}(?:\.[0-9]{1,12})?\Z")
@@ -127,7 +123,14 @@ def decode_plan(content: str) -> QueryPlan:
         raw = json.loads(content, object_pairs_hook=_unique_object)
     except (ValueError, RecursionError):
         raise InvalidPlan("The model did not return a single structured plan.") from None
-    _keys(raw, *PLAN_SCHEMA["required"])
+    # The small live schema needs only SQL and typed bindings. Offline plans
+    # may also include the original route and claims for evidence checks.
+    if isinstance(raw, dict) and raw.keys() == set(PLAN_SCHEMA["required"]):
+        raw.update(
+            route="clarification" if raw["sql"] is None else "query",
+            claims=[], narrative=None, clarification=None,
+        )
+    _keys(raw, "route", "sql", "parameters", "claims", "narrative", "clarification")
     route, statement = raw["route"], raw["sql"]
     _text(raw["narrative"], 1000, nullable=True)
     _text(raw["clarification"], 300, nullable=True)

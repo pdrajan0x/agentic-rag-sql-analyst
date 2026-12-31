@@ -163,12 +163,20 @@ def test_bound_status_plan_after_malformed_reply(dataset_workspace, order_catalo
         return QueryResult(("line_count",), ((12,),), False, 10, statement)
 
     monkeypatch.setattr(workflow, "execute_exploratory_query", execute)
-    broker = StubBroker({}, plan(sql, parameters=[{"name": "status", "kind": "text", "value": "completed"}]))
+    broker = StubBroker({}, {"sql": sql, "parameters": [{"name": "status", "kind": "text", "value": "completed"}]})
     answer = ask(dataset_workspace, "How many completed order lines are there?", broker)
     assert answer.status == "answered" and answer.generated_sql == sql and "reporting_as_of" in answer.sql_template
     assert json.loads(answer.query_parameters) == {"status": "completed"}
     assert len(broker.requests) == 2 and broker.requests[0].max_output_tokens == 768
     assert "order_status = :status" in broker.requests[0].messages[0].content
+
+
+def test_compact_plans_require_both_fields_and_reject_extras():
+    assert workflow.decode_plan('{"sql":null,"parameters":[]}').sql is None
+    for raw in ('{"sql":"SELECT city"}', '{"sql":"SELECT city","parameters":[],"extra":true}',
+                '{"sql":null,"parameters":[],"sql":"SELECT city"}'):
+        with pytest.raises(workflow.InvalidPlan):
+            workflow.decode_plan(raw)
 
 
 def test_timeout_and_unsupported_narrative_preserve_safety(dataset_workspace, order_catalog, monkeypatch):

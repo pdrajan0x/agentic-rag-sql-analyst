@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 29  |  2026-12-31  |  Checked city lists and visible AI queries
+Revision 30  |  2026-12-31  |  Checked city lists and compact SQL plans
 Current milestone   Public workspace deployed on Railway with live Cloudflare
                     generation verified. Hosted CI enabled on pushes and PRs.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -2009,3 +2009,12 @@ immediate result. Gate SQL inspection by capability. Label rejected
 proposals and omit them from history. Store redacted SQL shapes for
 successful queries only. Exercise successful repair, mismatches, local
 month boundaries, provider truncation and technical trace redaction.
+
+D-025 | 2026-12-31 | P06 | Compact SQL plans
+The first live month check returned the correct reviewed totals but both
+model attempts failed plan validation. The completed-lines request also
+failed decoding. Require only sql and parameters in live output, with
+an explicit JSON example. Null SQL requests clarification. Preserve the
+full legacy plan decoder for the offline provider and evidence tests.
+Reject missing, duplicate and extra keys. Apply identical binding and
+SQL validation to either format.
