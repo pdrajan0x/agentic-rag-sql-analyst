@@ -32,7 +32,8 @@ def current_snapshot():
     for entry in snapshot.entries:
         definitions = metric_search_text(entry["key"], effective_on=effective_on)
         if definitions:
-            text = definitions + "\n" + entry["search_text"]
+            # Keep grain and aliases ahead of shared metric definitions in bounded embeddings.
+            text = entry["search_text"] + "\n" + definitions
             entry = {**entry, "search_text": text, "fingerprint": fingerprint((entry["fingerprint"], text))}
         entries.append(entry)
     version = fingerprint((snapshot.fingerprint, [entry["fingerprint"] for entry in entries]))

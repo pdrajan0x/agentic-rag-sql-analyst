@@ -124,7 +124,7 @@ def _months(question, dataset):
     return prior, current
 
 
-def _matching_filters(question, dataset):
+def matching_filters(question, dataset):
     scoped_orders = Order.objects.filter(workspace_id=dataset.workspace_id, placed_at__lte=dataset.snapshot)
     cities = {
         city for city in scoped_orders.order_by().values_list("shipping_city", flat=True).distinct() if _match_name(question, city)
@@ -142,7 +142,7 @@ def _matching_filters(question, dataset):
 
 
 def _filters(question, dataset, *, filter_only=False):
-    categories, cities, aliases = _matching_filters(question, dataset)
+    categories, cities, aliases = matching_filters(question, dataset)
     if filter_only:
         remaining = _MONTH_PATTERN.sub(" ", _ISO_MONTH.sub(" ", question))
         for alias in sorted(aliases, key=len, reverse=True):

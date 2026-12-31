@@ -14,7 +14,7 @@ from apps.catalog.embeddings import (
 )
 from apps.catalog.models import CatalogEmbedding, CatalogEntry, CatalogJoin, CatalogState
 from apps.catalog.services import search_catalog
-from apps.catalog.sync import StaleCatalog, sync_catalog
+from apps.catalog.sync import StaleCatalog, embedding_input, sync_catalog
 from deploy.database import VIEW_SQL
 
 
@@ -36,6 +36,8 @@ def test_normal_catalog_sync_and_approved_context(report_views, demo):
     call_command("sync_catalog", stdout=output)
     assert "Catalog updated, 6 entries, 4 joins" in output.getvalue()
     assert not sync_catalog().updated
+    indexed = embedding_input(CatalogEntry.objects.get(key="order_lines").search_text)
+    assert "order status pending completed cancelled" in indexed and "SUM(quantity)" in indexed
 
     supplier = search(demo, "How many units did we purchase from each supplier by product variant?")
     assert supplier.catalog.mode == "keyword_only"
@@ -78,7 +80,7 @@ def test_changed_schema_invalidates_context_and_refreshes_only_affected_entries(
     assert now["purchase_orders"] == cards["purchase_orders"]
     assert not CatalogJoin.objects.filter(executable=True).exists()
     fallback = search(demo, question, executable_only=True)
-    assert {example.id for example in fallback.examples} <= {"successful_refunds_recorded_in_period"}
+    assert {example.id for example in fallback.examples} <= {"successful_refunds_recorded_in_period", "refund_amount"}
     assert "order_lines" not in {entry.key for entry in fallback.catalog.entries}
 
 

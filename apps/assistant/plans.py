@@ -123,8 +123,7 @@ def decode_plan(content: str) -> QueryPlan:
         raw = json.loads(content, object_pairs_hook=_unique_object)
     except (ValueError, RecursionError):
         raise InvalidPlan("The model did not return a single structured plan.") from None
-    # The small live schema needs only SQL and typed bindings. Offline plans
-    # may also include the original route and claims for evidence checks.
+    # Compatibility for offline fixtures. Live replies go through checked_sql.
     if isinstance(raw, dict) and raw.keys() == set(PLAN_SCHEMA["required"]):
         raw.update(
             route="clarification" if raw["sql"] is None else "query",

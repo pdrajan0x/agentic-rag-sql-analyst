@@ -105,6 +105,30 @@ COMPLETED = ExampleParameter("order_status", "Completion state for recognized sa
 
 EXAMPLES = (
     ReviewedExample(
+        id="count_lines", version=1, effective_from=EFFECTIVE_FROM,
+        question="How many order lines are there?",
+        sql="SELECT COUNT(*) AS line_count FROM reporting.order_lines",
+        parameters=(), entry_keys=("order_lines",),
+    ),
+    ReviewedExample(
+        id="count_completed_lines", version=1, effective_from=EFFECTIVE_FROM,
+        question="How many completed order lines are there?",
+        sql="SELECT COUNT(*) AS line_count FROM reporting.order_lines WHERE order_status = :status",
+        parameters=(ExampleParameter("status", COMPLETED.description, COMPLETED.sample),), entry_keys=("order_lines",),
+    ),
+    ReviewedExample(
+        id="units_by_city", version=1, effective_from=EFFECTIVE_FROM,
+        question="How many units by shipping city?",
+        sql="SELECT city, SUM(quantity) AS units FROM reporting.order_lines GROUP BY city ORDER BY city",
+        parameters=(), entry_keys=("order_lines",),
+    ),
+    ReviewedExample(
+        id="refund_amount", version=1, effective_from=EFFECTIVE_FROM,
+        question="What is the total amount of successful refunds?",
+        sql="SELECT COALESCE(SUM(amount), 0) AS refunded FROM reporting.refund_allocations",
+        parameters=(), entry_keys=("refund_allocations",),
+    ),
+    ReviewedExample(
         id="completed_lines_by_category",
         version=1,
         effective_from=EFFECTIVE_FROM,

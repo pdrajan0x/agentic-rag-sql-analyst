@@ -60,6 +60,11 @@
         {% endif %}
         {% include "workspace/analysis_steps.html" %}
         {% include "workspace/intermediate_results.html" with outputs=answer.prior_outputs %}
+        {% if may_inspect_sql and answer.generated_sql %}
+          <section class="analysis-steps" aria-label="Query SQL">
+            {% include "workspace/generated_sql.html" with proposal=answer.generated_sql parameters=answer.query_parameters executed=answer.sql_template failure=answer.failure_category only %}
+          </section>
+        {% endif %}
         {% if answer.rows %}
           <h3>Query output</h3>
           {% include "workspace/ask_table.html" with table_label="Question results" %}

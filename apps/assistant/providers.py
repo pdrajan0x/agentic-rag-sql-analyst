@@ -32,7 +32,7 @@ class Message:
 @dataclass(frozen=True)
 class GenerationRequest:
     messages: tuple[Message, ...]
-    schema: Mapping[str, object]
+    schema: Mapping[str, object] | None = None
     max_output_tokens: int = 512
 
 
@@ -301,12 +301,14 @@ class CloudflareProvider(_ChatProvider):
         self._chat_url = self._api_url + "/v1/chat/completions"
 
     def _body(self, request):
-        return _generation_body(request, model=self.model, options={
+        options = {
             "max_tokens": request.max_output_tokens,
             "reasoning_effort": "low",
-            "response_format": {"type": "json_schema", "json_schema": request.schema},
             "options": {"rejectIfBusy": True},
-        })
+        }
+        if request.schema is not None:
+            options["response_format"] = {"type": "json_schema", "json_schema": request.schema}
+        return _generation_body(request, model=self.model, options=options)
 
     def embedding_input_bound(self, texts: Sequence[str]) -> int:
         return _embedding_limit(texts)
@@ -335,14 +337,16 @@ class GroqProvider(_ChatProvider):
         self._transport = transport
 
     def _body(self, request):
-        return _generation_body(request, model=self.model, options={
+        options = {
             "max_completion_tokens": request.max_output_tokens,
             "reasoning_effort": "low",
             "reasoning_format": "hidden",
-            "response_format": {"type": "json_schema", "json_schema": {
+        }
+        if request.schema is not None:
+            options["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": "analysis_plan", "strict": True, "schema": request.schema,
-            }},
-        })
+            }}
+        return _generation_body(request, model=self.model, options=options)
 
 
 class FakeProvider:

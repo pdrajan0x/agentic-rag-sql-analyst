@@ -141,8 +141,8 @@ def test_monthly_ai_sql_and_independent_order_check(demo, ask_workspace, order_c
     def reply(*args, **kwargs):
         request = json.loads(kwargs["body"])
         prompts.append(request["messages"][-1]["content"])
-        assert request["response_format"]["json_schema"]["required"] == ["sql", "parameters"]
-        content = "incomplete-private" if len(prompts) == 1 else json.dumps({"sql": sql, "parameters": []})
+        assert "response_format" not in request and "Raw SQL only" in request["messages"][0]["content"]
+        content = "incomplete-private" if len(prompts) == 1 else sql
         return {"choices": [{"message": {"content": content}}]}
 
     def execute(*, query, parameters, allowed_relations, allow_join, snapshot, **kwargs):
@@ -162,8 +162,12 @@ def test_monthly_ai_sql_and_independent_order_check(demo, ask_workspace, order_c
     answer = response.context["answer"]
     assert len(prompts) == 2 and "diagnostic" in prompts[1] and "incomplete-private" not in prompts[1]
     assert answer.status == "answered" and answer.rows == (("Mumbai", 1, 2),)
-    assert answer.generated_sql == sql and "reporting_as_of" in answer.sql_template
     assert ("matches the order records" if city == "Mumbai" else "did not match") in answer.source_note
+    if city != "Mumbai":
+        assert answer.generated_sql is None and answer.sql_template is None and answer.query_parameters is None
+        assert b"AI-generated SQL" not in response.content and b"Incorrect" not in response.content
+        return
+    assert answer.generated_sql == sql and "reporting_as_of" in answer.sql_template
     assert b"AI-generated SQL" in response.content and b"Executed SQL" in response.content
     assert b"Filter values" in response.content and b"2025-10-01 00:00:00+05:30" in response.content
     assert b"placed_at &lt; :end_2" in response.content and b"incomplete-private" not in response.content
@@ -172,6 +176,40 @@ def test_monthly_ai_sql_and_independent_order_check(demo, ask_workspace, order_c
     assert "SELECT DISTINCT city" in trace["generated_sql"] and "start_1" not in trace["generated_sql"]
     evidence = client.get(reverse("workspace:run_evidence", args=[run.pk]))
     assert b"AI-generated SQL" in evidence.content and b"start_1" not in evidence.content
+
+
+@pytest.mark.django_db(transaction=True)
+def test_raw_sql_retries_missing_status_before_execution(demo, ask_workspace, order_catalog, client, monkeypatch):
+    sql = "SELECT COUNT(*) AS lines FROM reporting.order_lines WHERE order_status = :status"
+    requests, executions = [], []
+
+    def reply(*args, **kwargs):
+        payload = json.loads(kwargs["body"])
+        assert "response_format" not in payload
+        prompt = json.loads(payload["messages"][-1]["content"])
+        requests.append(prompt)
+        assert prompt["required_where"] == "order_status = :status"
+        assert prompt["measure"] == "COUNT(*)"
+        content = sql.split(" WHERE")[0] if len(requests) == 1 else sql
+        return {"choices": [{"message": {"content": content}}]}
+
+    def execute(*, query, parameters, snapshot, **kwargs):
+        executions.append(query)
+        assert query == sql and parameters == {"status": "completed"}
+        statement, _ = validate_query(query, parameters, snapshot=snapshot)
+        return QueryResult(("lines",), ((3,),), False, 5, statement, "test")
+
+    account = "f" * 32
+    provider = CloudflareProvider(account, "test-key", free_verified=True, transport=reply)
+    broker = Broker((ProviderSlot(provider, VerifiedAccount(account)),))
+    monkeypatch.setattr("apps.workspace.views.start_broker", lambda **kwargs: broker)
+    monkeypatch.setattr("apps.assistant.workflow.execute_exploratory_query", execute)
+    route = select_ask_workspace(client, demo[1], ask_workspace)
+    response = client.post(route, {"question": "How many completed order lines are there?"}, HTTP_HX_REQUEST="true")
+    assert len(requests) == 2 and "diagnostic" in requests[1] and executions == [sql]
+    html = response.content.decode()
+    assert html.index("AI-generated SQL") < html.index(sql) < html.index("Query output")
+    assert "Executed SQL" in html and "Filter values" in html
 
 
 @pytest.mark.django_db(transaction=True)
@@ -283,6 +321,20 @@ def test_city_list_groups_only_requested_months_without_ai(demo, ask_workspace, 
     assert ask("September 2025").rows == ()
     assert ask("2026 Jan").status == "clarification"
     assert ask("October 2025 for electronics").status != "answered"
+
+
+def test_order_totals_do_not_count_multiple_lines_as_multiple_orders(demo, ask_workspace, client):
+    route = select_ask_workspace(client, demo[1], ask_workspace)
+    for question, label, status in (
+        ("How many orders are there?", "Orders", None),
+        ("How many completed orders?", "Completed orders", "completed"),
+    ):
+        response = client.post(route, {"question": question})
+        orders = Order.objects.filter(workspace=ask_workspace.workspace, placed_at__lte=ask_workspace.snapshot)
+        expected = orders.filter(status=status).count() if status else orders.count()
+        answer = response.context["answer"]
+        assert answer.columns == (label,) and answer.rows == ((expected,),)
+        assert b"No AI call" in response.content and b"View SQL" in response.content
 
 
 def test_yearly_order_counts_use_local_year_and_snapshot_without_ai(demo, ask_workspace, client, settings):

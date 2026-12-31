@@ -157,8 +157,10 @@ def _build_entry(spec, model_fields: dict, relations: dict) -> dict | None:
         for column in columns:
             column["reporting_name"] = ""
     search_text = " ".join((
-        spec.title, spec.description, spec.grain, *spec.aliases,
-        *(column["description"] for column in columns),
+        spec.title, spec.grain, *spec.aliases,
+        *(" ".join((column["reporting_name"].replace("_", " "), *column["values"]))
+          for column in columns if column["reporting_name"]),
+        spec.description, *(column["description"] for column in columns),
     ))
     entry = {
         "key": spec.key,

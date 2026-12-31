@@ -1,6 +1,6 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 32  |  2026-12-31  |  Railway release verified
-Current milestone   P11 complete. Public workspace verified on Railway.
+Revision 33  |  2026-12-31  |  Catalog-grounded SQL and result checks
+Current milestone   P11 complete. SQL-only generation for live Ask requests.
                     Hosted CI enabled. Live benchmarks remain opt-in.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. Railway Free and Workers Free with app quota limits.
@@ -2061,3 +2061,39 @@ used reviewed SQL and no AI calls. Quota exhaustion was tested locally.
 The live compact SQL response and optional benchmark remain unverified.
 GitHub Actions run 52985674586 passed 210 non-browser tests, the
 offline smoke suite, the asset build and the Chromium suite.
+
+D-027 | 2026-12-31 | P05-P06 | SQL-only generation and verification
+Supersedes D-025 for live requests. Both model adapters omit JSON response
+formatting for Ask. Require a single PostgreSQL read. Reject mixed content,
+comments, extra statements and invented parameters. The reserved empty
+SELECT requests clarification and is never executed. Offline legacy plan
+fixtures remain available for testing evidence and numeric claims.
+
+Retrieve current approved views and executable joins. Include column
+types, meanings, status choices, grain and relevant reviewed examples.
+Put grain, aliases and reporting column names before the shared metric
+definitions in the bounded embedding input. Added examples for line counts,
+completed lines, units by city and successful refund amounts. Refresh the
+catalog with sync_catalog after updating. The Railway database release
+syncs keyword context automatically. No new business rows or privileges.
+
+Resolve named bindings on the server using the workspace and snapshot.
+Check the parsed projection, filters, grouping and refund aggregation
+before execution. Use a single correction for malformed or mismatched
+SQL. Retain the restricted reader, snapshot cutoff, row and time limits.
+Decline unsupported measures and ambiguous scopes. Total order counts
+use the reviewed orders query because several lines may belong to one
+order. Preserve the independent monthly city comparison.
+
+Invoked the installed pick-ui-library skill for the Ask output. Reuse
+Shiki and native details inside the Django HTMX response. Show successful
+model SQL directly above the result with bindings and executed SQL in
+separate disclosures. Withhold failed or mismatched proposals and keep
+history redaction and SQL permissions. The live model can still misread
+a question. The checks cover supported patterns and cannot prove every
+possible interpretation.
+
+Local verification passed the asset build, Django checks and 133 tests.
+Two catalog syncs rebuilt six offline vectors then zero. The restricted
+Tiny reader returned three completed lines and four units. The checked
+refund join yielded INR 17,200 net and INR 800 refunded.

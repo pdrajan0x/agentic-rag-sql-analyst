@@ -168,7 +168,7 @@ def test_bound_status_plan_after_malformed_reply(dataset_workspace, order_catalo
     assert answer.status == "answered" and answer.generated_sql == sql and "reporting_as_of" in answer.sql_template
     assert json.loads(answer.query_parameters) == {"status": "completed"}
     assert len(broker.requests) == 2 and broker.requests[0].max_output_tokens == 768
-    assert "order_status = :status" in broker.requests[0].messages[0].content
+    assert "Raw SQL only" in broker.requests[0].messages[0].content
 
 
 def test_compact_plans_require_both_fields_and_reject_extras():

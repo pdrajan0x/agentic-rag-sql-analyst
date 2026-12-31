@@ -35,6 +35,7 @@ def test_reviewed_examples_are_effective_and_pass_the_exploratory_sql_policy():
     examples = reviewed_examples(snapshot, effective_on=EFFECTIVE_FROM)
     assert {example.id for example in examples} == {
         "completed_lines_by_category", "successful_refunds_recorded_in_period", "net_sales_by_checkout_category",
+        "count_lines", "count_completed_lines", "units_by_city", "refund_amount",
     }
     for example in examples:
         parameters = {parameter.name: parameter.sample for parameter in example.parameters}
@@ -45,8 +46,11 @@ def test_reviewed_examples_are_effective_and_pass_the_exploratory_sql_policy():
 
 def test_removing_a_relation_or_join_invalidates_its_examples():
     snapshot = reporting_snapshot(refund_view=False, executable=False)
-    assert [example.id for example in reviewed_examples(snapshot, effective_on=EFFECTIVE_FROM)] == ["completed_lines_by_category"]
+    assert {example.id for example in reviewed_examples(snapshot, effective_on=EFFECTIVE_FROM)} == {
+        "count_lines", "count_completed_lines", "units_by_city", "completed_lines_by_category",
+    }
     snapshot = reporting_snapshot(reporting_pairs=(("wrong_key", "line_id"),))
     assert {example.id for example in reviewed_examples(snapshot, effective_on=EFFECTIVE_FROM)} == {
         "completed_lines_by_category", "successful_refunds_recorded_in_period",
+        "count_lines", "count_completed_lines", "units_by_city", "refund_amount",
     }

@@ -43,8 +43,9 @@ TABLES = (
         title="Order lines",
         section="sales",
         description="Order-time quantities, item prices, discounts, categories and shipping cities for sales analysis.",
-        grain="One item line on a placed order.",
-        aliases=("city sales", "sales by city", "sales by category", "checkout lines", "order items", "billed quantity"),
+        grain="One line per order item. An order can have multiple lines. COUNT(*) counts lines, SUM(quantity) counts units.",
+        aliases=("city sales", "sales by city", "sales by category", "checkout lines", "order items", "billed quantity",
+                 "line count", "completed lines", "units sold", "unit price", "line discounts", "shipping city"),
         columns=(
             ColumnSpec("id", "Internal line key used to attribute refunds.", "internal", "line_id"),
             ColumnSpec("shipping_city", "Shipping city recorded at checkout.", report_name="city", table="orders"),
@@ -66,8 +67,9 @@ TABLES = (
         title="Successful refund allocations",
         section="sales",
         description="Refunds applied to individual order lines. The reporting view exposes successful allocations.",
-        grain="One successful refund allocation in the reporting view.",
-        aliases=("successful refunds", "refund amounts", "refund adjustment", "sales after refunds"),
+        grain="One successful refund allocation. A line can have several allocations. Add refunds per line before joining to line totals.",
+        aliases=("successful refunds", "refund amounts", "refund adjustment", "sales after refunds",
+                 "refunded lines", "refund count", "refund value", "refund date"),
         columns=(
             ColumnSpec("order_item_id", "Internal key for the original order line.", "internal", "line_id"),
             ColumnSpec("amount", "Refund amount allocated to the line in INR.", report_name="amount"),

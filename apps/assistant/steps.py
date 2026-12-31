@@ -12,6 +12,7 @@ STAGES = {
     "first": "Load the reporting snapshot",
     "resolve_policy": "Check policy and return requirements",
     "resolve_metric": "Identify metrics and filters",
+    "resolve_sql_task": "Check the requested measure and filters",
     "resolve_sales_followup": "Resolve comparison periods and filters",
     "compare_city_net_sales": "Calculate net sales by city",
     "compare_approved_returns": "Check approved returns against delivery policies",
