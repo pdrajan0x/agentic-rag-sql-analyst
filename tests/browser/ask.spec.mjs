@@ -104,6 +104,12 @@ test("keyboard report workflow saves one snapshot and reopens current evidence",
   await expect(dialog).toBeHidden();
   await link.press("Enter");
   await expect(dialog.getByRole("heading", { name: /Net sales/ })).toBeVisible();
+  // Reopen before the browser dispatches the previous close event.
+  await link.evaluate(opener => {
+    document.getElementById(opener.dataset.dialogOpen).close();
+    opener.click();
+  });
+  await expect(dialog.getByRole("heading", { name: /Net sales/ })).toBeVisible();
   const close = dialog.getByRole("button", { name: "Close evidence" });
   await expect(close).toBeFocused();
   await submit.evaluate(button => button.focus());

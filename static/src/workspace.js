@@ -55,13 +55,16 @@ document.addEventListener("click", (event) => {
   if (evidence && !window.htmx) return;
 
   event.preventDefault();
-  dialog.addEventListener("close", () => {
+  dialog.onclose = () => {
+    // The native close event can arrive after the same dialog has reopened.
+    if (dialog.open) return;
+    dialog.onclose = null;
     if (evidence) {
       window.htmx.trigger(dialog, "htmx:abort");
       setEvidenceStatus(dialog, "Loading evidence…");
     }
     if (trigger.isConnected) trigger.focus();
-  }, { once: true });
+  };
   dialog.showModal();
   if (evidence) {
     setEvidenceStatus(dialog, "Loading evidence…");

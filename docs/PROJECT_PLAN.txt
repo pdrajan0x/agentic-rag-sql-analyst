@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 25  |  2026-12-31  |  Hosted tests and public workspace reliability
+Revision 26  |  2026-12-31  |  Reliable evidence dialog reopening
 Current milestone   Public workspace deployed on Railway with live Cloudflare
                     generation verified. Hosted CI enabled on pushes and PRs.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -1916,3 +1916,24 @@ availability. Show the retry time to the second. A successful fallback
 shows the model that responded. Provider limits and SQL checks are unchanged.
 The simulated Cloudflare truncation recorded 443 input and 512 output
 tokens and displayed Invalid AI response without exposing partial output.
+
+D-020 | 2026-12-31 | P09-P10 | Evidence dialog reopening
+The 194 non-browser tests passed locally and in Actions run 52977076134.
+All 13 offline smoke cases passed there. Hosted Chromium exposed a race
+when reopening Evidence immediately after Escape. A delayed close event
+could abort the next request and leave Loading evidence on screen.
+
+The pick-ui-library recommendation remains Base UI as a behavior reference
+for the native Django and HTMX dialog. Keep one close handler per dialog
+and ignore queued close events while it is open again. Chromium reproduces
+the sequence by closing and reopening in one JavaScript task. A delayed
+response test showed Loading evidence before the fix and Net sales after it.
+The local Chromium suite passed all 13 workflows with the new regression.
+
+At 8da5901, both Railway deployments succeeded. After confirming both
+services were sleeping, the first public Ask GET returned HTTP 200 in
+13.596 s. Three warm GETs took 714, 701 and 630 ms from the same client.
+Readiness and a reviewed order count by city passed without any AI call.
+The volume used 91.7 MB of 500 MB. Sampled hourly memory peaks were
+0.3124 GB for Web and 0.0950 GB for PostgreSQL. Railway reported Free
+with available credit, no trial and no default payment method.
