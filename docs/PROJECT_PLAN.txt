@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 20  |  2026-12-31  |  P11 Railway demo online
+Revision 21  |  2026-12-31  |  P11 Railway demo online
 Current milestone   P10 offline evaluation and the recurring Free Railway
                     demo are verified. Hosted CI and live AI checks are pending.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -1733,6 +1733,13 @@ detail. Questions that need a model identify when no provider is configured.
 The focused suite passed 41 tests, including greeting feedback, city list
 isolation across workspaces and snapshots, saved evidence and a disabled
 provider. The asset build and Chromium suite passed.
+
+Railway reported the Web deployment at d6d4fba successful. A signed-in
+Chromium check in Synthetic demo 42 / A confirmed that "hi" suggested
+questions without an evidence action. "list all the cities" returned
+Bengaluru, Chennai, Delhi, Mumbai and Pune. Its evidence panel showed the
+workspace order source and snapshot scope. Escape closed the panel and
+returned focus to the evidence link. Public readiness returned HTTP 200.
 https://docs.railway.com/deployments/healthchecks
 https://docs.railway.com/networking/public-networking/specs-and-limits
 
