@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{% if run.saved_at %}Saved report{% else %}Investigation{% endif %} · Database Analyst{% endblock %}
+{% block workspace_content %}
+  <div class="page-heading">
+    {% if run.saved_at %}
+      <a class="policy-link" href="{% url 'workspace:saved_reports' %}">Back to reports</a>
+    {% else %}
+      <a class="policy-link" href="{% url 'workspace:run_history' %}">Back to history</a>
+    {% endif %}
+    <h1 class="wrap-anywhere">{{ result.message|default:"Investigation" }}</h1>
+    {% include "workspace/run_metadata.html" %}
+  </div>
+  <section class="surface report-result" aria-label="Investigation result">
+    {% include "workspace/run_result_content.html" %}
+    <div class="form-actions items-baseline">
+      <a class="btn btn-secondary" href="{% url 'workspace:run_evidence' run.pk %}" data-dialog-open="run-evidence-dialog">View evidence</a>
+      {% if can_save %}
+        <form method="post" action="{% url 'workspace:run_save' run.pk %}">
+          {% csrf_token %}
+          <button class="btn btn-primary" type="submit">Save report</button>
+        </form>
+      {% endif %}
+      {% if can_rerun %}
+        <form method="post" action="{% url 'workspace:run_rerun' run.pk %}">
+          {% csrf_token %}
+          <button class="btn btn-secondary" type="submit">Run again</button>
+        </form>
+      {% endif %}
+      {% if can_export %}<a class="btn btn-secondary" href="{% url 'workspace:run_export' run.pk %}">Download CSV</a>{% endif %}
+      {% if run.status == 'answered' %}<a class="btn btn-secondary" href="{% url 'workspace:run_print' run.pk %}">Print view</a>{% endif %}
+    </div>
+  </section>
+  {% include "workspace/run_evidence_dialog.html" with run_id=run.pk %}
+{% endblock %}

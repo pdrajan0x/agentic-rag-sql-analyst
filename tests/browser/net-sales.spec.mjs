@@ -9,6 +9,7 @@ async function openReport(page) {
   await page.getByRole("radio", { name: /Synthetic tiny 42 \/ A/ }).check();
   await page.getByRole("button", { name: "Open workspace" }).click();
   await page.getByRole("link", { name: "Reports", exact: true }).click();
+  await page.getByRole("link", { name: "Net sales by city", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Net sales by city" })).toBeVisible();
 }
 

@@ -67,6 +67,7 @@
   .auth-heading { @apply space-y-1; }
   .dialog { @apply m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-lg border border-divider bg-white p-6 text-ink shadow-lg; }
   .dialog::backdrop { @apply bg-slate-950/50; }
+  .evidence-dialog { @apply inset-y-0 start-auto end-0 m-0 h-dvh max-h-dvh w-full max-w-[32rem] rounded-e-none; }
   .dialog-heading { @apply mb-4 flex items-center justify-between gap-4; }
   .workspace-options { @apply grid gap-2; }
   .workspace-options legend { @apply mb-2 text-sm font-medium text-muted; }
@@ -89,6 +90,7 @@
 @media (max-width: 480px) {
   .account-name { @apply hidden; }
   .surface, .empty-state, .auth-panel { @apply p-4; }
+  .evidence-dialog { @apply rounded-none p-4; }
 }
 
 @layer components {

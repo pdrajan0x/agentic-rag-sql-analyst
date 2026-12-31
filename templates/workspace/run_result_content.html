@@ -1,0 +1,38 @@
+{% if result.findings %}
+  <ul class="list-disc space-y-1 ps-5">{% for finding in result.findings %}<li class="wrap-anywhere">{{ finding }}</li>{% endfor %}</ul>
+{% endif %}
+{% if result.return_comparison %}
+  {% with report=result.return_comparison %}
+    <p><strong>{{ report.late }} late out of {{ report.eligible }} eligible</strong> approved return requests.</p>
+    {% if report.reason_counts %}
+      <ul class="list-disc space-y-1 ps-5" aria-label="Needs review reasons">
+        {% for reason, count in report.reason_counts.items %}<li>{{ reason }} ({{ count }})</li>{% endfor %}
+      </ul>
+    {% endif %}
+  {% endwith %}
+{% endif %}
+{% if result_rows %}
+  {% include "workspace/run_result_table.html" with table_label="Investigation result table" %}
+{% endif %}
+{% if result.sales_change %}
+  <section aria-labelledby="run-sales-components" class="content-stack min-w-0">
+    <h2 id="run-sales-components">Observed changes in net sales</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="run-sales-components">
+      <table class="data-table" aria-labelledby="run-sales-components">
+        <thead><tr><th scope="col">Component</th><th scope="col" class="text-right">Change (INR)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Gross sales</th><td class="text-right">{{ result.sales_change.gross }}</td></tr>
+          <tr><th scope="row">Line discounts</th><td class="text-right">{{ result.sales_change.discounts }}</td></tr>
+          <tr><th scope="row">Successful refunds</th><td class="text-right">{{ result.sales_change.refunds }}</td></tr>
+          <tr><th scope="row">Net sales</th><td class="text-right">{{ result.sales_change.net }}</td></tr>
+          <tr><th scope="row">Unexplained accounting difference</th><td class="text-right">{{ result.sales_change.unexplained }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    {% if result.stock_alerts != None %}
+      <p>{{ result.stock_alerts }} active stock alert{{ result.stock_alerts|pluralize }} matched a sold variant and warehouse city in the report month.</p>
+    {% endif %}
+  </section>
+{% endif %}
+{% if result.limitation %}<p class="report-meta">{{ result.limitation }}</p>{% endif %}
+{% if result.truncated %}<p class="report-meta">The result reached the display limit.</p>{% endif %}

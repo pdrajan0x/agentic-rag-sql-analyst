@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Settings | Database Analyst{% endblock %}
+{% block workspace_content %}
+  <div class="page-heading"><h1>Settings</h1></div>
+  <section class="surface" aria-labelledby="workspace-controls">
+    <h2 id="workspace-controls">Workspace controls</h2>
+    <ul class="space-y-3">
+      <li><a class="policy-link" href="{% url 'workspace:access' %}">Access settings</a></li>
+      <li><a class="policy-link" href="{% url 'workspace:policy_rules' %}">Return policy rules</a></li>
+    </ul>
+  </section>
+  <section class="surface" aria-labelledby="ai-quota">
+    <h2 id="ai-quota">Free AI availability</h2>
+    {% if live_enabled %}
+      <p class="report-meta">Estimates use this application's ledger. Check the provider dashboard for account totals.</p>
+      {% for provider, verified, estimate in provider_statuses %}
+        <article class="content-stack" aria-label="{{ provider|capfirst }} quota">
+          <h3>{{ provider|capfirst }}</h3>
+          {% if estimate %}
+            {% if estimate.blocked_until %}<p>Paused until {{ estimate.blocked_until|date:"j F Y, H:i T" }}.</p>{% endif %}
+            <dl class="space-y-1">
+              {% for window in estimate.windows %}
+                <div><dt class="font-medium">{{ window.label }}</dt><dd>{{ window.remaining }} of {{ window.limit }} estimated remaining</dd></div>
+              {% endfor %}
+            </dl>
+            {% if estimate.reset_at %}<p class="report-meta">Next quota window {{ estimate.reset_at|date:"j F Y, H:i T" }}.</p>{% endif %}
+          {% elif verified %}<p>The quota ledger is temporarily unavailable.</p>
+          {% else %}<p>A current Free plan verification is required.</p>{% endif %}
+        </article>
+      {% endfor %}
+    {% elif offline_enabled %}
+      <p>Offline fake mode is available for this synthetic workspace.</p>
+    {% else %}
+      <p>Live providers are disabled. Reviewed reports and keyword search are available.</p>
+    {% endif %}
+  </section>
+{% endblock %}

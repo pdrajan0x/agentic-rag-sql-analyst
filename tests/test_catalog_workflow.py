@@ -4,12 +4,15 @@ import pytest
 from django.core.exceptions import PermissionDenied
 from django.core.management import call_command
 from django.db import connection
+from django.urls import reverse
 
+from apps.accounts.models import Membership
+from apps.accounts.permissions import WORKSPACE_SESSION_KEY
 from apps.catalog.embeddings import (
     CLOUDFLARE_MODEL, CLOUDFLARE_NAMESPACE, FAKE_NAMESPACE, EmbeddingUnavailable, FakeEmbedder,
     index_catalog_embeddings,
 )
-from apps.catalog.models import CatalogEmbedding, CatalogEntry, CatalogJoin
+from apps.catalog.models import CatalogEmbedding, CatalogEntry, CatalogJoin, CatalogState
 from apps.catalog.services import search_catalog
 from apps.catalog.sync import StaleCatalog, sync_catalog
 from deploy.database import VIEW_SQL
@@ -142,3 +145,69 @@ def test_batch_reserves_shared_budget_before_invoking_an_adapter():
     assert (result.indexed, result.remaining) == (2, 4)
     assert [event for event, _ in events] == ["reserve", "adapter"]
     assert events[0][1] == events[1][1] <= 2 * 512
+
+
+def test_catalog_filters_and_opens_only_direct_neighbors(report_views, demo, client):
+    sync_catalog()
+    client.force_login(demo[1])
+    url = reverse("workspace:catalog")
+    query = {"q": "vendor orders", "area": "suppliers"}
+    full = client.get(url, query)
+    assert full.status_code == 200
+    assert b'<h1>Data catalog</h1>' in full.content
+    assert b"Purchase orders</a>" in full.content
+    assert b"Order lines</a>" not in full.content
+    part = client.get(url, query, HTTP_HX_REQUEST="true")
+    assert part.status_code == 200
+    assert b"<h1>" not in part.content and b"Purchase orders</a>" in part.content
+    assert "no-store" in part.headers["Cache-Control"]
+    assert "HX-History-Restore-Request" in part.headers["Vary"]
+    restore = client.get(url, query, HTTP_HX_REQUEST="true", HTTP_HX_HISTORY_RESTORE_REQUEST="true")
+    assert b'<h1>Data catalog</h1>' in restore.content
+
+    detail = client.get(url, {**query, "entry": "purchase_orders"})
+    assert detail.status_code == 200
+    assert b"Placement and receiving state." in detail.content
+    assert b"Verified relationships" in detail.content
+    assert b"Suppliers</a>" in detail.content
+    assert b"Purchase order lines</a>" in detail.content
+    assert b"Product variants</a>" not in detail.content
+    assert client.get(url, {"entry": "customers"}).status_code == 404
+
+
+def test_catalog_enforces_active_membership_and_technical_access(report_views, demo, client):
+    sync_catalog()
+    url = reverse("workspace:catalog")
+    assert client.get(url).status_code == 302
+    viewer, first, second = demo[2:]
+    client.force_login(viewer)
+    request = {"entry": "order_lines"}
+    allowed = client.get(url, request)
+    assert allowed.status_code == 200
+    assert b"Metric definitions" in allowed.content and b"City net sales change" in allowed.content
+    assert b"Example questions" in allowed.content
+    assert b"reporting.order_lines" not in allowed.content and b"line_id" not in allowed.content
+    assert b"SELECT " not in allowed.content
+
+    session = client.session
+    session[WORKSPACE_SESSION_KEY] = second.pk
+    session.save()
+    assert client.get(url, request, HTTP_HX_REQUEST="true").status_code == 403
+    session[WORKSPACE_SESSION_KEY] = first.pk
+    session.save()
+    Membership.objects.filter(user=viewer, workspace=first).update(role=Membership.Role.ANALYST)
+    approved = client.get(url, request)
+    assert b"reporting.order_lines" in approved.content and b"line_id" in approved.content
+    assert b"SELECT " not in approved.content
+    Membership.objects.filter(user=viewer, workspace=first).delete()
+    assert client.get(url, request).status_code == 403
+
+
+def test_stale_catalog_is_withheld_from_the_view(report_views, demo, client):
+    sync_catalog()
+    CatalogState.objects.filter(pk=1).update(fingerprint="stale")
+    client.force_login(demo[1])
+    response = client.get(reverse("workspace:catalog"), {"entry": "order_lines"})
+    assert response.status_code == 200
+    assert b"Catalog unavailable" in response.content
+    assert b"reporting.order_lines" not in response.content

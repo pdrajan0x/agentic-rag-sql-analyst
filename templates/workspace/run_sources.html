@@ -1,0 +1,40 @@
+{% if result.metric %}
+  <div>
+    <h2>{{ result.metric.name }} <span class="report-meta">· Version {{ result.metric.version }}</span></h2>
+    <p>{{ result.metric.description }}</p>
+  </div>
+{% endif %}
+{% if result.filters or result.return_comparison or run.snapshot_at %}
+  <dl class="space-y-2 text-sm">
+    {% if run.snapshot_at %}
+      <div><dt class="font-medium">Data snapshot</dt><dd>{{ run.snapshot_at|date:"j F Y, H:i" }} IST</dd></div>
+    {% endif %}
+    {% with filters=result.filters|default:result.return_comparison %}
+      {% if filters.prior_month and filters.current_month %}
+        <div><dt class="font-medium">Comparison months</dt><dd>{{ filters.prior_month }} to {{ filters.current_month }}</dd></div>
+      {% elif filters.order_month %}
+        <div><dt class="font-medium">Order month</dt><dd>{{ filters.order_month }}</dd></div>
+      {% endif %}
+      {% if filters.category or filters.category_slug %}
+        <div><dt class="font-medium">Category</dt><dd>{% if filters.category %}{{ filters.category }}{% else %}{{ filters.category_slug }}{% endif %}</dd></div>
+      {% endif %}
+      {% if filters.cities or filters.city %}
+        <div><dt class="font-medium">Cities</dt><dd>{% if filters.cities %}{{ filters.cities|join:", " }}{% else %}{{ filters.city }}{% endif %}</dd></div>
+      {% endif %}
+    {% endwith %}
+  </dl>
+{% endif %}
+{% if result.policy.event_on %}
+  <p class="report-meta">Policy effective date {{ result.policy.event_on }}</p>
+{% endif %}
+{% if evidence.citations %}
+  <div class="content-stack">
+    <h2>Policy sources</h2>
+    {% include "workspace/policy_evidence.html" with citations=evidence.citations event_on=citation_event_on %}
+  </div>
+{% endif %}
+{% if evidence.missing_citations %}<p>{{ evidence.missing_citations }} cited passage{{ evidence.missing_citations|pluralize }} unavailable for this snapshot.</p>{% endif %}
+{% if result.policy.conflict_count %}<p>{{ result.policy.conflict_count }} policy version conflict{{ result.policy.conflict_count|pluralize }} require review.</p>{% endif %}
+{% if not result.metric and not evidence.citations and not evidence.missing_citations and not result.policy.conflict_count %}
+  <p class="report-meta">No definitions or policy passages are attached to this run.</p>
+{% endif %}

@@ -48,6 +48,55 @@ class QuotaLimits:
     tokens_per_day: int | None = None
 
 
+@dataclass(frozen=True)
+class QuotaWindow:
+    label: str
+    remaining: int
+    limit: int
+
+
+@dataclass(frozen=True)
+class QuotaStatus:
+    windows: tuple[QuotaWindow, ...]
+    blocked_until: datetime | None
+    reset_at: datetime | None
+
+
+def quota_status(provider, account, *, limits=None) -> QuotaStatus:
+    """Read the application ledger without reserving usage or contacting a provider."""
+    provider, fingerprint = _provider_key(provider, account)
+    configured = _validated_limits(provider, limits)
+    stored = QuotaAccount.objects.filter(provider=provider, account_fingerprint=fingerprint).first()
+    caps = {key: min(limit, stored.limits.get(key, limit)) if stored else limit for key, limit in configured.items()}
+    now = _now()
+    blocked = stored.blocked_until if stored and stored.blocked_until and stored.blocked_until > now else None
+
+    if provider == QuotaAccount.Provider.CLOUDFLARE:
+        start = now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+        reset = start + DAY
+        used = stored.reservations.filter(placed_at__gte=start, placed_at__lt=reset).aggregate(
+            total=Sum("charged_units", default=0),
+        )["total"] if stored else 0
+        cap = caps["neurons_per_day"]
+        return QuotaStatus((QuotaWindow("Neurons today", max(0, cap - used), cap),), blocked, reset)
+
+    reservations = tuple(stored.reservations.filter(placed_at__gt=now - DAY).order_by("placed_at", "pk").values_list(
+        "placed_at", "charged_units",
+    )) if stored else ()
+    windows = []
+    resets = []
+    for span, duration in (("minute", MINUTE), ("day", DAY)):
+        active = [(at, charge) for at, charge in reservations if at > now - duration]
+        requests, tokens = caps[f"requests_per_{span}"], caps[f"tokens_per_{span}"]
+        windows.extend((
+            QuotaWindow(f"Requests per {span}", max(0, requests - len(active)), requests),
+            QuotaWindow(f"Tokens per {span}", max(0, tokens - sum(charge for _, charge in active)), tokens),
+        ))
+        if requests and tokens and (reset := _rolling_reset(active, now, duration, 1, requests, tokens)):
+            resets.append(reset)
+    return QuotaStatus(tuple(windows), blocked, max(resets, default=None))
+
+
 def _provider_key(provider, account):
     if not isinstance(provider, str) or provider not in DEFAULT_LIMITS:
         raise QuotaUnavailable("A supported provider and stable account identifier are required.")

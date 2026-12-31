@@ -1,0 +1,8 @@
+<section id="run-evidence-content" aria-label="Evidence details" class="content-stack">
+  {% include "workspace/run_sources.html" %}
+  {% if evidence.trace %}
+    {% include "workspace/run_trace.html" %}
+  {% elif evidence.can_inspect %}
+    <p class="report-meta">Technical trace has expired or was unavailable for this run.</p>
+  {% endif %}
+</section>

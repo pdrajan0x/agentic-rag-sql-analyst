@@ -59,6 +59,10 @@ class Investigation:
     sales_change: SalesChange | None = None
     stock_alerts: int | None = None
     limitation: str | None = None
+    failure_category: str | None = None
+    schema_source_ids: tuple[str, ...] = ()
+    sql_template: str | None = None
+    query_duration_ms: int | None = None
 
 
 def _require_analyst(user_id, workspace_id):
@@ -140,9 +144,9 @@ def _metric_answer(dataset: Dataset, request: MetricRequest, snapshot: datetime,
             current_month=request.current_month, snapshot=snapshot, category_slug=request.category, cities=context.cities,
         )
     except InvestigationLimit as limit:
-        return replace(answer, limitation=str(limit))
+        return replace(answer, limitation=str(limit), failure_category="inventory_limit")
     except DatabaseError:
-        return replace(answer, limitation="Inventory evidence is temporarily unavailable.")
+        return replace(answer, limitation="Inventory evidence is temporarily unavailable.", failure_category="inventory_unavailable")
     return replace(answer, stock_alerts=alerts)
 
 
@@ -207,11 +211,15 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget):
                 executable_only=True,
             )
     except (StaleCatalog, DatabaseError):
-        return Investigation("unavailable", "The reporting catalog is unavailable. Try the manual Net Sales report.", snapshot=snapshot)
+        return Investigation(
+            "unavailable", "The reporting catalog is unavailable. Try the manual Net Sales report.",
+            snapshot=snapshot, failure_category="catalog_unavailable",
+        )
 
     mode = context.catalog.mode
+    evidence = {"snapshot": snapshot, "retrieval_mode": mode, "schema_source_ids": tuple(entry.key for entry in context.catalog.entries)}
     if not context.catalog.entries or context.catalog.clarifications:
-        return Investigation("clarification", "Which sales measure, filters, and time range should I use?", snapshot=snapshot, retrieval_mode=mode)
+        return Investigation("clarification", "Which sales measure, filters, and time range should I use?", **evidence)
 
     allowed = frozenset(entry.key for entry in context.catalog.entries if entry.reporting_name)
     allow_join = any(join.executable for join in context.catalog.joins)
@@ -224,14 +232,17 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget):
             plan = decode_plan(reply.content)
         except ProviderUnavailable as exc:
             return Investigation(
-                "unavailable", "Free AI quota reached or unavailable. Try again later.", snapshot=snapshot,
-                retrieval_mode=mode, reset_at=getattr(exc, "reset_at", None),
+                "unavailable", "Free AI quota reached or unavailable. Try again later.",
+                reset_at=getattr(exc, "reset_at", None), failure_category="provider_unavailable", **evidence,
             )
         except (ProviderError, InvalidPlan):
-            return Investigation("rejected", "I couldn't verify the query plan. Rephrase the question or use the manual report.", snapshot=snapshot, retrieval_mode=mode)
+            return Investigation(
+                "rejected", "I couldn't verify the query plan. Rephrase the question or use the manual report.",
+                failure_category="plan_rejected", **evidence,
+            )
 
         if plan.sql is None:
-            return Investigation("clarification", "Which reporting measure and time range should I use?", snapshot=snapshot, retrieval_mode=mode)
+            return Investigation("clarification", "Which reporting measure and time range should I use?", **evidence)
         _require_analyst(user_id, workspace_id)
         try:
             result = execute_exploratory_query(
@@ -245,38 +256,39 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget):
                 continue
             break
         except InvalidQuery:
-            return Investigation("rejected", "The query falls outside the approved reporting policy.", snapshot=snapshot, retrieval_mode=mode)
+            return Investigation("rejected", "The query falls outside the approved reporting policy.", failure_category="sql_rejected", **evidence)
         except AnalyticsTimeout:
-            return Investigation("unavailable", "The query timed out. Try narrowing the dates or filters.", snapshot=snapshot, retrieval_mode=mode)
+            return Investigation("unavailable", "The query timed out. Try narrowing the dates or filters.", failure_category="sql_timeout", **evidence)
         except AnalyticsUnavailable:
-            return Investigation("unavailable", "The restricted reporting connection is unavailable.", snapshot=snapshot, retrieval_mode=mode)
+            return Investigation("unavailable", "The restricted reporting connection is unavailable.", failure_category="sql_unavailable", **evidence)
         _require_analyst(user_id, workspace_id)
         return Investigation(
             "answered", "Query results" if result.rows else "No rows matched this question.",
-            result.columns, result.rows, result.truncated, snapshot=snapshot, retrieval_mode=mode,
-            findings=_checked_findings(result, plan.claims),
+            result.columns, result.rows, result.truncated, findings=_checked_findings(result, plan.claims),
+            sql_template=result.sql_template, query_duration_ms=result.duration_ms, **evidence,
         )
-    return Investigation("rejected", "The query still needs correction. Try a simpler question.", snapshot=snapshot, retrieval_mode=mode)
+    return Investigation("rejected", "The query still needs correction. Try a simpler question.", failure_category="sql_correction_failed", **evidence)
 
 
 def investigate(
     *, user_id: int, workspace_id: int, question: str, broker: Broker, ranking: str = "",
     previous: SalesContext | None = None, filters: MetricRequest | None = None, budget: InvestigationBudget | None = None,
+    explain_filters: bool = False,
 ) -> Investigation:
     budget = budget or InvestigationBudget()
     _require_analyst(user_id, workspace_id)
     if not isinstance(question, str) or not question.strip() or len(question) > MAX_QUESTION_LENGTH or "\x00" in question:
-        return Investigation("rejected", f"Enter a question of up to {MAX_QUESTION_LENGTH} characters.")
+        return Investigation("rejected", f"Enter a question of up to {MAX_QUESTION_LENGTH} characters.", failure_category="invalid_question")
     question = question.strip()
     try:
-        result = _run_investigation(user_id, workspace_id, question, broker, ranking, previous, filters, budget)
+        result = _run_investigation(user_id, workspace_id, question, broker, ranking, previous, filters, budget, explain_filters)
     except InvestigationLimit as limit:
-        result = Investigation("unavailable", str(limit))
+        result = Investigation("unavailable", str(limit), failure_category="investigation_limit")
     _require_analyst(user_id, workspace_id)
     return result
 
 
-def _run_investigation(user_id, workspace_id, question, broker, ranking, previous, filters, budget):
+def _run_investigation(user_id, workspace_id, question, broker, ranking, previous, filters, budget, explain_filters):
     dataset = budget.read(Dataset.objects.filter(workspace_id=workspace_id).first)
     snapshot = dataset.snapshot.astimezone(REPORT_TIME_ZONE) if dataset else None
     if previous and previous.snapshot != snapshot:
@@ -293,9 +305,9 @@ def _run_investigation(user_id, workspace_id, question, broker, ranking, previou
                     snapshot=snapshot, broker=broker, budget=budget,
                 )
         if dataset is None:
-            return Investigation("unavailable", "This workspace has no reporting dataset yet.")
+            return Investigation("unavailable", "This workspace has no reporting dataset yet.", failure_category="no_dataset")
         prior_request = previous.request if previous else None
-        explain = not filters and wants_sales_explanation(question, prior_request)
+        explain = explain_filters if filters else wants_sales_explanation(question, prior_request)
         metric = filters
         if not metric and not explain:
             metric = budget.read(resolve_metric, question=question, ranking=ranking, dataset=dataset)
@@ -306,5 +318,5 @@ def _run_investigation(user_id, workspace_id, question, broker, ranking, previou
     except ClarificationNeeded as exc:
         return Investigation("clarification", str(exc), snapshot=snapshot, choices=exc.choices)
     except DatabaseError:
-        return Investigation("unavailable", "The requested evidence is temporarily unavailable.", snapshot=snapshot)
+        return Investigation("unavailable", "The requested evidence is temporarily unavailable.", snapshot=snapshot, failure_category="evidence_unavailable")
     return _explore(user_id=user_id, workspace_id=workspace_id, question=question, snapshot=snapshot, broker=broker, budget=budget)

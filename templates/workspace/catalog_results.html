@@ -1,0 +1,43 @@
+{% if catalog_unavailable %}
+  {% include 'components/empty_state.html' with heading='Catalog unavailable' description='Ask a workspace admin to refresh the reviewed catalog.' %}
+{% elif form.errors %}
+  {% if catalog_fragment %}
+    <section class="surface" aria-label="Catalog search errors">{{ form.errors }}</section>
+  {% endif %}
+{% else %}
+  {% if entry %}
+    {% include 'workspace/catalog_entry.html' %}
+  {% elif entries %}
+    <section class="surface" aria-labelledby="catalog-matches-heading">
+      <h2 id="catalog-matches-heading">Reviewed entries</h2>
+      <ul class="divide-y divide-divider">
+        {% for item in entries %}
+          <li class="grid gap-1 py-3 first:pt-0 last:pb-0">
+            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <a href="{% url 'workspace:catalog' %}{% querystring entry=item.key %}" class="policy-link">{{ item.title }}</a>
+              <span class="report-meta">{{ item.area_label }}</span>
+            </div>
+            <p class="text-sm text-muted">{{ item.description }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% elif not metrics %}
+    {% url 'workspace:catalog' as catalog_url %}
+    {% include 'components/empty_state.html' with heading='No matching catalog entries' description='Try a different search term or business area.' action_url=catalog_url action_label='Clear filters' %}
+  {% endif %}
+  {% if metrics %}
+    <section class="surface" aria-labelledby="catalog-metrics-heading">
+      <h2 id="catalog-metrics-heading">Metric definitions</h2>
+      <dl class="divide-y divide-divider">
+        {% for metric in metrics %}
+          <div class="grid gap-1 py-3 first:pt-0 last:pb-0">
+            <dt class="font-medium">{{ metric.name }}</dt>
+            <dd>{{ metric.description }}</dd>
+            <dd class="report-meta">Version {{ metric.version }} · {{ metric.currency }} · Effective {{ metric.effective_from|date:"j M Y" }}</dd>
+          </div>
+        {% endfor %}
+      </dl>
+    </section>
+  {% endif %}
+{% endif %}

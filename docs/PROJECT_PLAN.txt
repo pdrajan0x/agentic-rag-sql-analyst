@@ -1,6 +1,6 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 14  |  2026-12-31  |  P08 follow-ups and bounded investigations
-Current milestone   P08 verified. P09 enterprise workspace is next.
+Revision 15  |  2026-12-31  |  P09 enterprise workspace
+Current milestone   P09 verified. P10 evaluation and CI are next.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
 
@@ -877,17 +877,17 @@ Pass All three demonstration turns work. Switching workspace clears context.
 
 P09   Finish the enterprise workspace
 -------------------------------------
-9.1  [TODO]  Finish report snapshots, history, evidence panels and the searchable
+9.1  [DONE]  Finish report snapshots, history, evidence panels and the searchable
      catalog. Add an analyst-only CSV export with scope and size checks and
      spreadsheet formula protection. Provide a print-friendly report.
-9.2  [TODO]  Record duration, retrieved source IDs, row count, failure category and
+9.2  [DONE]  Record duration, retrieved source IDs, row count, failure category and
      provider/model, fallback reason and usage when available. Show quota
      status as described in 02A. Keep technical details in a restricted
      trace panel. Apply a retention limit. Avoid logging raw sensitive data.
-9.3  [TODO]  Add a short-lived cache for verified results only when measured useful.
+9.3  [DEFERRED]  Add a short-lived cache for verified results only when measured useful.
      Include workspace, access scope, normalized filters, metric, policy,
      schema and data versions in keys. Recheck access before every cache hit.
-9.4  [TODO]  Review all states in section 03. Test stale HTMX responses, back
+9.4  [DONE]  Review all states in section 03. Test stale HTMX responses, back
      navigation, duplicate clicks, keyboard focus and mobile evidence panels.
      Review component choices against 03A. Verify reduced motion, focus
      restoration and that repeated HTMX swaps leave no duplicate controls.
@@ -1573,3 +1573,58 @@ forced timeout without retry. Chromium checked the follow-up at 1440, 768,
 build and collection, and Tiny seed verification succeeded locally.
 
 https://base-ui.com/react/components/field
+
+D-011 | 2026-12-31 | P09 | Investigation history and saved reports
+Ask records the checked result as a UUID-scoped investigation. History
+lists the analyst's own runs. Save publishes an answered snapshot to the
+workspace with a POST that can be repeated safely. Opening a report checks
+the current membership and policy source revisions and hashes. Saved Net
+Sales reruns use the stored typed filters and create a fresh investigation.
+The reviewed manual report remains available at /reports/net-sales/.
+
+Evidence displays the metric version, filters, data snapshot and authorized
+policy passages. Analysts and admins can expand a technical trace with
+timings, row counts, retrieved IDs, provider attempts and measured token
+usage when available. Approved SQL templates are stored with aliases and
+parameters redacted. Print shows the result and evidence. Analyst CSV
+exports enforce row and byte limits and escape spreadsheet formula prefixes.
+
+Unsaved investigations expire from History after 30 days. Technical traces
+expire after seven days. The prune_investigations command removes expired
+records in bounded batches and preserves saved reports.
+
+The catalog searches six reviewed entries across eight business area
+filters. Detail shows approved business fields, immediate verified
+relationships, metric definitions and reviewed questions. Reporting SQL
+names require analyst or admin access. Workspace admins can open Settings
+for access, return rules and estimated free provider usage from the local
+ledger. The catalog and Settings pages use no provider requests.
+
+Codex verified the pinned project-local pick-ui-library with the skills
+CLI 1.13.1. Base UI Field guided native Django labels and search controls.
+Base UI Dialog guided the shared native evidence dialog. HTMX loads the
+dialog body and aborts pending requests on close. The evidence link also
+opens a complete page with JavaScript disabled.
+
+A warm local seed-42 Tiny A comparison with the electronics filter
+measured 3.21 ms median and 3.94 ms p95 over 40 reviewed Net Sales queries.
+Leave application result caching deferred until measurements on a larger
+dataset or provider-assisted workload show a benefit.
+
+Applied assistant.0003 with the local migration role and verified the three
+new tables through the web role. Django checks, migration drift, static
+build and collection, dependency consistency and Tiny seed verification
+passed. The 170 non-browser tests passed, including the saved rerun, current
+workspace and role checks, stale policy evidence, retention, CSV and quota
+status. Test databases were separate from the local Tiny database.
+The final isolated Chromium run passed all 12 workflows. It checked
+duplicate Ask submissions, late evidence responses, modal focus and
+restoration, browser history, reduced motion, print rendering and ordinary
+evidence navigation without JavaScript. Reviewed desktop and mobile
+evidence and catalog screenshots are in the ignored test-results directory.
+
+P09 references
+https://base-ui.com/react/components/field
+https://base-ui.com/react/components/dialog
+https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog
+https://htmx.org/attributes/hx-sync/

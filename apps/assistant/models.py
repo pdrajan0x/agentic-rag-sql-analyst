@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 
+from .run_models import InvestigationRun, RunPolicySource, RunTrace  # noqa: F401
+
 
 class AskContext(models.Model):
     session = models.ForeignKey("sessions.Session", on_delete=models.CASCADE)

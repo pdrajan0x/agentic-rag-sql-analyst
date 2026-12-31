@@ -1,0 +1,11 @@
+{% extends "components/table.html" %}
+{% block table_content %}
+  <thead><tr>{% for column in result_columns %}<th scope="col" class="wrap-anywhere">{{ column }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for row in result_rows %}
+      <tr>
+        {% for value in row %}<td{% if result.metric.id == 'net_sales' and not forloop.first %} class="text-right"{% endif %}>{{ value|default_if_none:"—" }}</td>{% endfor %}
+      </tr>
+    {% endfor %}
+  </tbody>
+{% endblock %}

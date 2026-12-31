@@ -1,8 +1,10 @@
+from time import monotonic
 from uuid import uuid4
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import DatabaseError
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
@@ -20,6 +22,7 @@ from apps.analytics.metrics import NET_SALES, compare_city_net_sales
 from apps.assistant.budget import InvestigationBudget
 from apps.assistant.conversation import SELECTION_SESSION_KEY, SalesContext, context_records, save_context
 from apps.assistant.metric_routing import MetricRequest
+from apps.assistant.run_capture import capture_run
 from apps.assistant.runtime import start_broker
 from apps.assistant.workflow import investigate
 from apps.commerce.models import Dataset, Order
@@ -37,6 +40,8 @@ def workspace_context(request):
         "membership": membership,
         "may_ask": membership and allows(membership, Capability.ASK),
         "may_read_reports": membership and allows(membership, Capability.READ_REPORTS),
+        "may_save": membership and allows(membership, Capability.SAVE_REPORTS),
+        "may_inspect_sql": membership and allows(membership, Capability.INSPECT_SQL),
         "may_manage": membership and allows(membership, Capability.MANAGE_WORKSPACE),
     }
 
@@ -107,11 +112,19 @@ def ask(request):
                     fields["prior_month"], fields["current_month"], sales.request.rank,
                     fields["category"] or None, fields["city"] or None,
                 )
+            started = monotonic()
             broker = start_broker(synthetic=membership.workspace.is_synthetic, deadline=budget.deadline)
             result = investigate(
                 user_id=user_id, workspace_id=workspace_id, question=question, ranking=ranking, broker=broker,
                 previous=sales, filters=filters, budget=budget,
             )
+            try:
+                context["investigation_run"] = capture_run(
+                    user_id=user_id, workspace_id=workspace_id, question=question, result=result,
+                    broker=broker, budget=budget, started=started,
+                )
+            except DatabaseError:
+                context["history_unavailable"] = True
             if result.status == "answered" and (result.sales_context or result.return_comparison or result.policy_search):
                 saved = save_context(
                     records=records, session=request.session, user_id=user_id, workspace_id=workspace_id, previous=record, result=result,

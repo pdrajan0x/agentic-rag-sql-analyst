@@ -27,13 +27,14 @@ test("workspace shell, keyboard dialog and responsive layout", async ({ page }) 
 
   await page.setViewportSize({ width: 390, height: 860 });
   await page.getByText("Menu", { exact: true }).press("Enter");
-  await expect(page.getByRole("link", { name: "Access settings" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
 test("workspace access form updates through HTMX", async ({ page }) => {
   await signIn(page);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("link", { name: "Access settings" }).click();
   await page.getByLabel("Username").fill("test-viewer");
   await page.getByLabel("Role").selectOption("analyst");
@@ -55,6 +56,7 @@ test.describe("ordinary browser navigation", () => {
     await page.getByRole("link", { name: "Metro Commerce" }).click();
     await expect(page.getByRole("heading", { name: "Choose workspace" })).toBeVisible();
     await page.getByRole("button", { name: "Open workspace" }).click();
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
     await page.getByRole("link", { name: "Access settings" }).click();
     await page.getByLabel("Username").fill("test-viewer");
     await page.getByLabel("Role").selectOption("viewer");

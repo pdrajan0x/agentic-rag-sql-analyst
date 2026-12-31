@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Evidence · Database Analyst{% endblock %}
+{% block workspace_content %}
+  <div class="page-heading">
+    <a class="policy-link" href="{% url 'workspace:run_detail' run.pk %}">Back to investigation</a>
+    <h1>Evidence</h1>
+    <p class="wrap-anywhere">{{ result.message }}</p>
+  </div>
+  <div class="surface">{% include "workspace/run_evidence_content.html" %}</div>
+{% endblock %}

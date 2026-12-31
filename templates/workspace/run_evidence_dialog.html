@@ -1,0 +1,16 @@
+<dialog id="run-evidence-dialog" class="dialog evidence-dialog" aria-labelledby="run-evidence-dialog-title"
+        hx-get="{% url 'workspace:run_evidence' run_id %}" hx-trigger="run-evidence-opened"
+        hx-target="find #run-evidence-content" hx-swap="outerHTML" hx-sync="this:replace">
+  <div class="dialog-heading">
+    <h2 id="run-evidence-dialog-title">Evidence</h2>
+    <form method="dialog">
+      <button class="btn btn-secondary" type="submit" aria-label="Close evidence" autofocus>
+        <span class="max-[480px]:hidden">Close</span><span class="hidden max-[480px]:inline">Back</span>
+      </button>
+    </form>
+  </div>
+  <section id="run-evidence-content" aria-label="Evidence details" class="content-stack" aria-live="polite">
+    <p>Loading evidence…</p>
+  </section>
+  <a class="policy-link" href="{% url 'workspace:run_evidence' run_id %}">Open evidence page</a>
+</dialog>

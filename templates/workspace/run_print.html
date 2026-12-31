@@ -1,0 +1,28 @@
+{% load static %}
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ result.message|default:"Investigation" }} · Database Analyst</title>
+  <link rel="stylesheet" href="{% static 'dist/app.css' %}">
+  <link rel="stylesheet" href="{% static 'src/run-print.css' %}" media="print">
+</head>
+<body>
+  <main class="content">
+    <a class="policy-link print:hidden" href="{% url 'workspace:run_detail' run.pk %}">Back to investigation</a>
+    <header class="page-heading">
+      <p class="report-meta">{{ membership.workspace.name }}</p>
+      <h1 class="wrap-anywhere">{{ result.message|default:"Investigation" }}</h1>
+      {% include "workspace/run_metadata.html" %}
+    </header>
+    <section class="surface report-result" aria-label="Investigation result">
+      {% include "workspace/run_result_content.html" %}
+    </section>
+    <section aria-labelledby="print-evidence" class="surface content-stack">
+      <h2 id="print-evidence">Evidence</h2>
+      {% include "workspace/run_sources.html" %}
+    </section>
+  </main>
+</body>
+</html>

@@ -21,7 +21,7 @@ from .providers import (
     CloudflareProvider, FakeProvider, GroqProvider, ProviderError, ProviderOutputError,
     ProviderRateLimited, ProviderUnavailable,
 )
-from .quota import DEFAULT_LIMITS, QuotaDenied, QuotaLimits, QuotaUnavailable, open_circuit, reconcile, reserve
+from .quota import DEFAULT_LIMITS, QuotaDenied, QuotaLimits, QuotaUnavailable, open_circuit, quota_status, reconcile, reserve
 
 MAX_GENERATION_ATTEMPTS = 3
 DEADLINE_SECONDS = 15
@@ -117,6 +117,22 @@ def _live_slots():
         ), cloudflare),
         ProviderSlot(GroqProvider(settings.GROQ_API_KEY, free_verified=groq is not None), groq),
     )
+
+
+def live_quota_overview():
+    if not settings.AI_ENABLED:
+        return ()
+    providers = []
+    for slot in _live_slots():
+        verified = bool(slot.client.available and slot.verification)
+        estimate = None
+        if verified:
+            try:
+                estimate = quota_status(slot.client.provider, slot.verification.account, limits=slot.verification.limits)
+            except (DatabaseError, QuotaUnavailable):
+                pass
+        providers.append((slot.client.provider, verified, estimate))
+    return tuple(providers)
 
 
 class Broker:

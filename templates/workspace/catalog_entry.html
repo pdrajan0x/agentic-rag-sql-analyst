@@ -1,0 +1,54 @@
+<article class="content-stack" aria-labelledby="catalog-entry-heading">
+  <section class="surface">
+    <a class="policy-link text-sm" href="{% url 'workspace:catalog' %}{% querystring entry=None %}">Back to catalog results</a>
+    <div class="page-heading">
+      <h2 id="catalog-entry-heading" class="text-xl">{{ entry.title }}</h2>
+      <p>{{ entry.area_label }} · {{ entry.grain }}</p>
+    </div>
+    <p>{{ entry.description }}</p>
+    {% if entry.reporting_name %}<p class="report-meta">Reporting view <code class="wrap-anywhere">{{ entry.reporting_name }}</code></p>{% endif %}
+  </section>
+  {% if entry.fields %}
+    <section class="surface" aria-labelledby="catalog-fields-heading">
+      <h3 id="catalog-fields-heading" class="font-semibold">Reviewed fields</h3>
+      <dl class="divide-y divide-divider">
+        {% for field in entry.fields %}
+          <div class="grid gap-1 py-3 first:pt-0 last:pb-0">
+            <dt class="font-medium">{{ field.name }}{% if field.reporting_name %} <code class="report-meta wrap-anywhere">{{ field.reporting_name }}</code>{% endif %}</dt>
+            <dd>{{ field.description }}</dd>
+            {% if field.values %}<dd class="report-meta">Allowed values · {{ field.values|join:', ' }}</dd>{% endif %}
+          </div>
+        {% endfor %}
+      </dl>
+    </section>
+  {% endif %}
+  {% if entry.neighbors %}
+    <section class="surface" aria-labelledby="catalog-relationships-heading">
+      <h3 id="catalog-relationships-heading" class="font-semibold">Verified relationships</h3>
+      <figure class="grid justify-items-center gap-2 rounded-lg bg-canvas p-4 text-sm" aria-hidden="true">
+        <span class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 font-medium text-primary">{{ entry.title }}</span>
+        <span class="h-3 border-l border-muted"></span>
+        <div class="flex flex-wrap justify-center gap-2 border-t border-muted pt-2">
+          {% for neighbor in entry.neighbors %}<span class="rounded-lg border border-divider bg-white px-3 py-2">{{ neighbor.title }}</span>{% endfor %}
+        </div>
+      </figure>
+      <ul class="divide-y divide-divider">
+        {% for neighbor in entry.neighbors %}
+          <li class="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0">
+            <a class="policy-link" href="{% url 'workspace:catalog' %}{% querystring entry=neighbor.key %}">{{ neighbor.title }}</a>
+            <span class="report-meta">{{ neighbor.cardinality }}</span>
+            {% for left, right in neighbor.pairs %}<code class="report-meta wrap-anywhere">{{ left }} ↔ {{ right }}</code>{% endfor %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  {% if entry.questions %}
+    <section class="surface" aria-labelledby="catalog-examples-heading">
+      <h3 id="catalog-examples-heading" class="font-semibold">Example questions</h3>
+      <ul class="ml-5 list-disc space-y-2">
+        {% for question in entry.questions %}<li>{{ question }}</li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+</article>

@@ -33,6 +33,7 @@ class QueryResult:
     rows: tuple[tuple, ...]
     truncated: bool
     duration_ms: int
+    sql_template: str | None = None
 
 
 def execute_exploratory_query(
@@ -89,7 +90,7 @@ def execute_exploratory_query(
                 outcome = "complete"
             if outcome != "complete":
                 outcome = "truncated"
-        return QueryResult(columns, tuple(rows), outcome == "truncated", round((monotonic() - started) * 1000))
+        return QueryResult(columns, tuple(rows), outcome == "truncated", round((monotonic() - started) * 1000), statement)
     except InvalidQuery:
         raise
     except psycopg.errors.QueryCanceled:

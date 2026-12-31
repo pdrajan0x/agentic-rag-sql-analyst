@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Data catalog | Database Analyst{% endblock %}
+{% block workspace_content %}
+  <div class="page-heading"><h1>Data catalog</h1></div>
+  {% url 'workspace:catalog' as catalog_url %}
+  <section class="surface" aria-label="Catalog filters">
+    <form method="get" action="{{ catalog_url }}"
+          hx-get="{{ catalog_url }}" hx-target="#catalog-results" hx-swap="innerHTML"
+          hx-push-url="true" hx-sync="this:replace" hx-disabled-elt="find button">
+      <div class="report-fields">
+        {% include "components/field.html" with field=form.q %}
+        {% include "components/field.html" with field=form.area %}
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Search</button></div>
+      </div>
+    </form>
+  </section>
+  <div id="catalog-results" class="content-stack" aria-live="polite">
+    {% include "workspace/catalog_results.html" %}
+  </div>
+{% endblock %}

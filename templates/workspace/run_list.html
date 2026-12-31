@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{% if saved %}Reports{% else %}History{% endif %} · Database Analyst{% endblock %}
+{% block workspace_content %}
+  <div class="page-heading">
+    <h1>{% if saved %}Reports{% else %}History{% endif %}</h1>
+  </div>
+  {% if saved %}
+    <a class="btn btn-secondary" href="{% url 'workspace:net_sales' %}">Net sales by city</a>
+  {% endif %}
+  <section class="surface" aria-labelledby="run-filters-title">
+    <h2 id="run-filters-title">{% if saved %}Filter saved reports{% else %}Filter investigations{% endif %}</h2>
+    <form class="form-stack" method="get" action="{% url list_url %}">
+      <div class="report-fields">
+        {% for field in filter_form %}{% include "components/field.html" %}{% endfor %}
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Search</button>
+        {% if filter_form.is_bound %}<a class="btn btn-secondary" href="{% url list_url %}">Clear filters</a>{% endif %}
+      </div>
+    </form>
+  </section>
+  <section class="surface" aria-labelledby="run-list-title">
+    <h2 id="run-list-title">{% if saved %}Saved reports{% else %}Your investigations{% endif %}</h2>
+    {% if page.object_list %}
+      <ul class="divide-y divide-divider">
+        {% for item in page %}
+          <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+            <div class="min-w-0">
+              <a class="policy-link" href="{% url 'workspace:run_detail' item.pk %}">
+                {% if item.owner_id == request.user.pk %}{{ item.question }}{% else %}Saved investigation{% endif %}
+              </a>
+              <p class="report-meta wrap-anywhere">
+                {{ item.owner.get_username|default:"Former member" }}
+                {% if item.saved_at %} · Saved {{ item.saved_at|date:"j F Y, H:i" }} IST{% endif %}
+              </p>
+            </div>
+            <p class="report-meta min-w-0">{{ item.created_at|date:"j F Y, H:i" }} IST · {{ item.get_status_display }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+      {% if page.has_other_pages %}
+        <nav class="form-actions items-center" aria-label="Report pages">
+          {% if page.has_previous %}<a class="btn btn-secondary" href="{% querystring page=page.previous_page_number %}">Previous page</a>{% endif %}
+          <span class="report-meta">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+          {% if page.has_next %}<a class="btn btn-secondary" href="{% querystring page=page.next_page_number %}">Next page</a>{% endif %}
+        </nav>
+      {% endif %}
+    {% elif filter_form.is_bound %}
+      <p>No {% if saved %}saved reports{% else %}investigations{% endif %} match these filters.</p>
+    {% elif saved %}
+      <p>No reports have been saved in this workspace.</p>
+      {% if may_ask %}<a class="btn btn-secondary" href="{% url 'workspace:ask' %}">Ask a question</a>{% endif %}
+    {% else %}
+      <p>Your completed investigations will appear here.</p>
+      <a class="btn btn-secondary" href="{% url 'workspace:ask' %}">Ask a question</a>
+    {% endif %}
+  </section>
+{% endblock %}

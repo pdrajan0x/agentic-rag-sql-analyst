@@ -1,0 +1,33 @@
+<details class="report-definition">
+  <summary>Technical trace</summary>
+  <dl class="space-y-2">
+    <div><dt class="font-medium">Duration</dt><dd>{{ evidence.trace.duration_ms }} ms</dd></div>
+    {% if evidence.trace.query_duration_ms != None %}<div><dt class="font-medium">Query duration</dt><dd>{{ evidence.trace.query_duration_ms }} ms</dd></div>{% endif %}
+    <div><dt class="font-medium">Returned rows</dt><dd>{{ evidence.trace.row_count }}</dd></div>
+    {% if evidence.trace.failure_category %}<div><dt class="font-medium">Failure category</dt><dd>{{ evidence.trace.failure_category }}</dd></div>{% endif %}
+    {% if evidence.trace.fallback_reason %}<div><dt class="font-medium">Provider fallback reason</dt><dd>{{ evidence.trace.fallback_reason }}</dd></div>{% endif %}
+    {% if evidence.trace.sql_executions != None %}<div><dt class="font-medium">Analytics queries</dt><dd>{{ evidence.trace.sql_executions }}</dd></div>{% endif %}
+    {% if evidence.trace.schema_source_ids %}
+      <div><dt class="font-medium">Schema sources</dt><dd class="wrap-anywhere">{{ evidence.trace.schema_source_ids|join:", " }}</dd></div>
+    {% endif %}
+    {% if evidence.trace.policy_source_ids %}
+      <div><dt class="font-medium">Policy passage IDs</dt><dd class="wrap-anywhere">{{ evidence.trace.policy_source_ids|join:", " }}</dd></div>
+    {% endif %}
+  </dl>
+  {% if evidence.trace.attempts %}
+    <h3>Provider attempts</h3>
+    <ul class="list-disc space-y-1 ps-5">
+      {% for attempt in evidence.trace.attempts %}
+        <li class="wrap-anywhere">
+          {{ attempt.provider|capfirst }} · {{ attempt.model }} · {{ attempt.outcome }}
+          {% if attempt.input_tokens != None %} · {{ attempt.input_tokens }} input tokens{% endif %}
+          {% if attempt.output_tokens != None %} · {{ attempt.output_tokens }} output tokens{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if evidence.trace.sql %}
+    <h3>Executed SQL</h3>
+    <pre class="max-w-full overflow-x-auto whitespace-pre-wrap wrap-anywhere"><code>{{ evidence.trace.sql }}</code></pre>
+  {% endif %}
+</details>

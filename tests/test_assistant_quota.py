@@ -15,6 +15,7 @@ from apps.assistant.quota import (
     QuotaLimits,
     QuotaUnavailable,
     open_circuit,
+    quota_status,
     reconcile,
     reserve,
 )
@@ -79,6 +80,26 @@ def test_groq_uses_minute_request_count_and_rolling_day(clock):
     assert denied.value.reset_at == first + timedelta(days=1)
     clock.now = denied.value.reset_at
     reserve("groq", other, GROQ_GENERATION_MODEL, 5, 1)
+
+
+def test_quota_estimates_honor_reservations_resets_and_verified_caps(clock):
+    account = "settings-verified-account"
+    initial = quota_status("cloudflare", account, limits=QuotaLimits(neurons_per_day=4))
+    assert initial.windows[0].remaining == 4 and QuotaAccount.objects.count() == 0
+    reserve("cloudflare", account, CLOUDFLARE_EMBEDDING_MODEL, 165, limits=QuotaLimits(neurons_per_day=3))
+    reserve("cloudflare", account, CLOUDFLARE_GENERATION_MODEL, 20, 3)
+    reopened = open_circuit("cloudflare", account, 15)
+    estimate = quota_status("cloudflare", account)
+    assert estimate.windows[0].remaining == 1 and estimate.blocked_until == reopened
+    assert estimate.reset_at == datetime(2027, 1, 1, tzinfo=UTC)
+    clock.now = estimate.reset_at
+    assert quota_status("cloudflare", account).windows[0].remaining == 3
+
+    org = "settings-groq-org"
+    reserve("groq", org, GROQ_GENERATION_MODEL, 4, 1, limits=QuotaLimits(requests_per_minute=1, tokens_per_minute=6))
+    estimate = quota_status("groq", org)
+    assert [window.remaining for window in estimate.windows[:2]] == [0, 1]
+    assert estimate.reset_at == clock.now + timedelta(minutes=1)
 
 
 def test_groq_reconciliation_shrinks_or_increases_real_usage_and_is_idempotent(clock):

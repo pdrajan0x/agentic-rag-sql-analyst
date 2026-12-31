@@ -77,7 +77,21 @@
         {% if answer.status == 'unavailable' or answer.status == 'rejected' %}
           <a class="btn btn-secondary" href="{{ report_url }}">Open net sales report</a>
         {% endif %}
-        {% if answer.metric or answer.retrieval_mode or provider_attempts %}
+        {% if investigation_run %}
+          {% if answer.metric %}<p class="report-meta">Reviewed query · {{ answer.metric.name }} v{{ answer.metric.version }}</p>{% endif %}
+          <div class="form-actions">
+            <a class="btn btn-secondary" href="{% url 'workspace:run_evidence' investigation_run.pk %}"
+               data-dialog-open="run-evidence-dialog">View evidence</a>
+            {% if may_save and answer.status == 'answered' %}
+              <form method="post" action="{% url 'workspace:run_save' investigation_run.pk %}"
+                    hx-post="{% url 'workspace:run_save' investigation_run.pk %}"
+                    hx-sync="#ask-panel:drop" hx-disabled-elt="find button">
+                {% csrf_token %}
+                <button class="btn btn-primary" type="submit">Save report</button>
+              </form>
+            {% endif %}
+          </div>
+        {% elif answer.metric or answer.retrieval_mode or provider_attempts %}
           <details class="report-definition">
             <summary>View evidence</summary>
             {% if answer.metric %}
@@ -98,7 +112,9 @@
             {% endif %}
           </details>
         {% endif %}
+        {% if history_unavailable %}<p class="report-meta" role="status">Run history is temporarily unavailable.</p>{% endif %}
       </section>
+      {% if investigation_run %}{% include "workspace/run_evidence_dialog.html" with run_id=investigation_run.pk %}{% endif %}
     {% endif %}
   {% endif %}
 </div>
