@@ -1,0 +1,18 @@
+{% if proposal %}
+  <details open>
+    <summary>AI-generated SQL{% if redacted %} · Redacted{% elif failure == "sql_rejected" %} · Rejected before execution{% elif not executed %} · Unsuccessful{% endif %}</summary>
+    <pre class="whitespace-pre-wrap wrap-anywhere"><code data-sql>{{ proposal }}</code></pre>
+  </details>
+{% endif %}
+{% if parameters %}
+  <details>
+    <summary>Filter values</summary>
+    <pre class="whitespace-pre-wrap wrap-anywhere"><code>{{ parameters }}</code></pre>
+  </details>
+{% endif %}
+{% if executed %}
+  <details>
+    <summary>Executed SQL{% if redacted %} · Redacted{% else %} · Snapshot and row limit applied{% endif %}</summary>
+    <pre class="whitespace-pre-wrap wrap-anywhere"><code data-sql>{{ executed }}</code></pre>
+  </details>
+{% endif %}

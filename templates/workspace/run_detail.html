@@ -12,6 +12,11 @@
   </div>
   <section class="surface report-result" aria-label="Investigation result">
     {% include "workspace/run_result_content.html" %}
+    {% if evidence.can_inspect and evidence.trace.generated_sql %}
+      <div class="analysis-steps">
+        {% include "workspace/generated_sql.html" with proposal=evidence.trace.generated_sql executed=evidence.trace.sql redacted=True only %}
+      </div>
+    {% endif %}
     <div class="form-actions items-baseline">
       <a class="btn btn-secondary" href="{% url 'workspace:run_evidence' run.pk %}" data-dialog-open="run-evidence-dialog">View evidence</a>
       {% if can_save %}

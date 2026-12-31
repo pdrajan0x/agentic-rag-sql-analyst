@@ -136,6 +136,41 @@ def test_exploration_reports_when_no_provider_is_configured(dataset_workspace, o
     assert "needs an AI provider" in result.message
 
 
+def test_month_filters_must_match_even_if_the_result_rows_are_identical():
+    sql = "SELECT DISTINCT o.city FROM reporting.order_lines o WHERE o.placed_at >= :start_1 AND o.placed_at < :end_1"
+    assert workflow._matches_city_periods(sql, ["October"])
+    assert not workflow._matches_city_periods(sql.replace("<", "<="), ["October"])
+    assert not workflow._matches_city_periods(sql.replace("AND", "OR"), ["October"])
+    assert not workflow._matches_city_periods(sql, ["October", "December"])
+
+
+def test_monthly_report_survives_two_invalid_plans(dataset_workspace, order_catalog):
+    broker = StubBroker({"incomplete": "private"}, plan("SELECT \ud800"))
+    broker.has_live_generation = True
+    answer = ask(dataset_workspace, "List all the cities in 2025 oct and 2025 nov", broker)
+    assert answer.status == "answered" and answer.rows and answer.generated_sql is None
+    assert "Showing the reviewed report" in answer.source_note
+    assert len(broker.requests) == 2 and not broker.embeddings
+    assert "private" not in broker.requests[1].messages[-1].content
+
+
+def test_bound_status_plan_after_malformed_reply(dataset_workspace, order_catalog, monkeypatch):
+    sql = "SELECT COUNT(*) AS line_count FROM reporting.order_lines WHERE order_status = :status"
+
+    def execute(*, query, parameters, snapshot, **kwargs):
+        assert parameters == {"status": "completed"}
+        statement, _ = validate_query(query, parameters, snapshot=snapshot)
+        return QueryResult(("line_count",), ((12,),), False, 10, statement)
+
+    monkeypatch.setattr(workflow, "execute_exploratory_query", execute)
+    broker = StubBroker({}, plan(sql, parameters=[{"name": "status", "kind": "text", "value": "completed"}]))
+    answer = ask(dataset_workspace, "How many completed order lines are there?", broker)
+    assert answer.status == "answered" and answer.generated_sql == sql and "reporting_as_of" in answer.sql_template
+    assert json.loads(answer.query_parameters) == {"status": "completed"}
+    assert len(broker.requests) == 2 and broker.requests[0].max_output_tokens == 768
+    assert "order_status = :status" in broker.requests[0].messages[0].content
+
+
 def test_timeout_and_unsupported_narrative_preserve_safety(dataset_workspace, order_catalog, monkeypatch):
     statement = "SELECT COUNT(*) AS line_count FROM reporting.order_lines"
     proposed = plan(statement, claims=[{"row": 0, "column": "line_count", "value": "90"}], narrative="90 unverified lines.")

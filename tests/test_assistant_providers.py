@@ -46,6 +46,7 @@ def test_chat_payload_and_usage_match_provider_contract(provider_type):
     if client.provider == "cloudflare":
         assert url == f"https://api.cloudflare.com/client/v4/accounts/{ACCOUNT}/ai/v1/chat/completions"
         assert payload["max_tokens"] == 256
+        assert payload["reasoning_effort"] == "low"
         assert payload["response_format"]["json_schema"] == REQUEST.schema
         assert payload["options"] == {"rejectIfBusy": True}
     else:

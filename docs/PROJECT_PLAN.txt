@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 28  |  2026-12-31  |  Cloudflare generation timeout diagnosis
+Revision 29  |  2026-12-31  |  Checked city lists and visible AI queries
 Current milestone   Public workspace deployed on Railway with live Cloudflare
                     generation verified. Hosted CI enabled on pushes and PRs.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -831,7 +831,7 @@ P06   Add natural-language analysis
      Feed the model the allowed context and definitions. Map known metrics
      to reviewed SQL. Route all generated queries through P04, including
      corrected attempts. Never execute text directly from a model response.
-6.3  [DONE]  Permit one repair for a correctable schema or syntax error using a
+6.3  [DONE]  Permit one repair for malformed output or correctable SQL using a
      sanitized diagnostic. Stop on access denial, policy rejection or timeout.
      Verify numbers against returned rows before rendering. If verification
      fails, show the checked table and omit the unsupported narrative.
@@ -1973,3 +1973,39 @@ Keep the usage reservation and provider pause on timeout. Reuse the Ask
 status text and sanitized trace to distinguish timeout from unavailability.
 https://developers.cloudflare.com/workers-ai/platform/errors/
 https://developers.cloudflare.com/workers-ai/platform/pricing/
+
+D-023 | 2026-12-31 | P12 | Month filters for shipping cities
+The public question "List all the cities in 2025 oct and 2025 nov" reached
+exploratory generation and received an invalid model response. The reviewed
+city list now accepts one or two calendar months with year-first or
+month-first names and ISO year-month values. Each row identifies a city
+with orders in at least one selected month. Counts for all statuses appear
+side by side, with zero when a city was inactive in one month.
+
+The report uses one scoped PostgreSQL query with half-open Asia/Kolkata
+month boundaries and the dataset snapshot cutoff. Nonconsecutive months
+exclude the intervening months. Plain city lists keep their single column.
+Additional qualifiers outside this report must not be silently discarded.
+When live generation is available, ask the model for distinct cities using
+the approved order_lines view and server-bound dates. Check the proposed
+date predicates and compare all returned cities with the order report.
+Keep the order counts independent because an order may have many lines.
+If the model fails or disagrees, retain the reviewed report and explain
+which check failed. Skip this comparison for truncated reports.
+
+D-024 | 2026-12-31 | P06 | Generation reliability and query inspection
+Ask for a compact JSON plan with explicit placeholder and filter rules.
+Use low reasoning effort and the existing 768-token output ceiling.
+Allow one correction shared between malformed plans and repairable SQL.
+Send only a fixed diagnostic. Keep the existing validation, refusal,
+deadline, access, quota and query limits.
+https://developers.cloudflare.com/workers-ai/models/gpt-oss-120b/
+
+Verified and invoked pick-ui-library for the Ask result. Reuse the
+Django and HTMX panel, native details and Shiki SQL highlighting.
+Show the model proposal separately from the executed statement with
+snapshot and row limits. Show successful filter bindings only in the
+immediate result. Gate SQL inspection by capability. Label rejected
+proposals and omit them from history. Store redacted SQL shapes for
+successful queries only. Exercise successful repair, mismatches, local
+month boundaries, provider truncation and technical trace redaction.

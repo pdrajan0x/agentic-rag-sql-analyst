@@ -68,6 +68,10 @@ def _text(value, max_length, *, nullable=False):
         return
     if not isinstance(value, str) or not value.strip() or len(value) > max_length or "\x00" in value:
         raise InvalidPlan("Plan text exceeded its allowed size or type.")
+    try:
+        value.encode("utf-8")
+    except UnicodeError:
+        raise InvalidPlan("Plan text must be valid UTF-8.") from None
 
 
 def _parameter(parameter):

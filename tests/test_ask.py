@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -6,6 +7,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Membership
+from apps.analytics.gateway import QueryResult
+from apps.analytics.sql_validation import validate_query
 from apps.assistant.providers import (
     CLOUDFLARE_EMBEDDING_MODEL, CLOUDFLARE_GENERATION_MODEL, GROQ_GENERATION_MODEL, CloudflareProvider,
 )
@@ -119,9 +122,57 @@ def test_ask_reports_truncated_cloudflare_reply(demo, ask_workspace, order_catal
     route = select_ask_workspace(client, demo[1], ask_workspace)
     response = client.post(route, {"question": "How many order lines are there?"}, HTTP_HX_REQUEST="true")
     assert response.context["answer"].status == "rejected"
-    assert broker.attempts == [Attempt("cloudflare", CLOUDFLARE_GENERATION_MODEL, "invalid response", 443, 512)]
+    assert broker.generation_calls == 2
+    assert broker.attempts == [Attempt("cloudflare", CLOUDFLARE_GENERATION_MODEL, "invalid response", 443, 512)] * 2
     assert b"Invalid AI response" in response.content
     assert b"No AI response" not in response.content and b"partial-plan" not in response.content
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("city", ["Mumbai", "Incorrect"])
+def test_monthly_ai_sql_and_independent_order_check(demo, ask_workspace, order_catalog, client, monkeypatch, city):
+    sql = (
+        "SELECT DISTINCT city FROM reporting.order_lines "
+        "WHERE (placed_at >= :start_1 AND placed_at < :end_1) "
+        "OR (placed_at >= :start_2 AND placed_at < :end_2) ORDER BY city"
+    )
+    prompts = []
+
+    def reply(*args, **kwargs):
+        request = json.loads(kwargs["body"])
+        prompts.append(request["messages"][-1]["content"])
+        content = "incomplete-private" if len(prompts) == 1 else json.dumps({
+            "route": "query", "sql": sql, "parameters": [], "claims": [], "narrative": None, "clarification": None,
+        })
+        return {"choices": [{"message": {"content": content}}]}
+
+    def execute(*, query, parameters, allowed_relations, allow_join, snapshot, **kwargs):
+        assert allowed_relations == {"order_lines"} and not allow_join
+        assert parameters["start_1"].isoformat() == "2025-10-01T00:00:00+05:30"
+        assert parameters["end_2"].isoformat() == "2025-12-01T00:00:00+05:30"
+        statement, _ = validate_query(query, parameters, allowed_relations=allowed_relations, snapshot=snapshot)
+        return QueryResult(("city",), ((city,),), False, 5, statement, "test")
+
+    account = "c" * 32
+    provider = CloudflareProvider(account, "test-key", free_verified=True, transport=reply)
+    broker = Broker((ProviderSlot(provider, VerifiedAccount(account)),))
+    monkeypatch.setattr("apps.workspace.views.start_broker", lambda **kwargs: broker)
+    monkeypatch.setattr("apps.assistant.workflow.execute_exploratory_query", execute)
+    route = select_ask_workspace(client, demo[1], ask_workspace)
+    response = client.post(route, {"question": "List all the cities in 2025 oct and 2025 nov"}, HTTP_HX_REQUEST="true")
+    answer = response.context["answer"]
+    assert len(prompts) == 2 and "diagnostic" in prompts[1] and "incomplete-private" not in prompts[1]
+    assert answer.status == "answered" and answer.rows == (("Mumbai", 1, 2),)
+    assert answer.generated_sql == sql and "reporting_as_of" in answer.sql_template
+    assert ("matches the order records" if city == "Mumbai" else "did not match") in answer.source_note
+    assert b"AI-generated SQL" in response.content and b"Executed SQL" in response.content
+    assert b"Filter values" in response.content and b"2025-10-01 00:00:00+05:30" in response.content
+    assert b"placed_at &lt; :end_2" in response.content and b"incomplete-private" not in response.content
+    run = response.context["investigation_run"]
+    trace = run.technical_trace.details
+    assert "SELECT DISTINCT city" in trace["generated_sql"] and "start_1" not in trace["generated_sql"]
+    evidence = client.get(reverse("workspace:run_evidence", args=[run.pk]))
+    assert b"AI-generated SQL" in evidence.content and b"start_1" not in evidence.content
 
 
 @pytest.mark.django_db(transaction=True)
@@ -173,6 +224,39 @@ def test_city_list_uses_workspace_snapshot_without_ai(demo, ask_workspace, clien
     evidence = client.get(reverse("workspace:run_evidence", args=[response.context["investigation_run"].pk]))
     assert b"Distinct shipping cities from orders in this workspace" in evidence.content
     assert b"No definitions or policy passages" not in evidence.content
+
+
+def test_city_list_groups_only_requested_months_without_ai(demo, ask_workspace, client, settings):
+    settings.AI_ENABLED = settings.AI_FAKE_ENABLED = False
+    sample = Order.objects.filter(workspace=ask_workspace.workspace).first()
+    # Midnight in Kolkata falls on the previous UTC date.
+    for city, placed_at in (
+        ("Pune", datetime(2025, 9, 30, 18, 30, tzinfo=UTC)),
+        ("Delhi", datetime(2025, 10, 31, 18, 30, tzinfo=UTC)),
+        ("Chennai", datetime(2025, 11, 30, 18, 30, tzinfo=UTC)),
+    ):
+        Order.objects.create(
+            workspace=sample.workspace, reference=city, customer=sample.customer,
+            shipping_address=sample.shipping_address, shipping_city=city, placed_at=placed_at, status=sample.status,
+        )
+    route = select_ask_workspace(client, demo[1], ask_workspace)
+    for question in ("List all the cities in 2025 oct and 2025 nov", "Show cities for October and November 2025?"):
+        response = client.post(route, {"question": question}, HTTP_HX_REQUEST="true")
+        answer = response.context["answer"]
+        assert answer.columns == ("City", "Oct 2025 orders", "Nov 2025 orders")
+        assert answer.rows == (("Delhi", 0, 1), ("Mumbai", 1, 2), ("Pune", 1, 0))
+        assert b"No AI call" in response.content and b"1 reporting step" in response.content
+        trace = response.context["investigation_run"].technical_trace.details
+        assert trace["sql_executions"] == 1 and not trace["attempts"]
+
+    def ask(period):
+        return client.post(route, {"question": f"List cities in {period}"}).context["answer"]
+
+    assert ask("2025-10").rows == (("Mumbai", 1), ("Pune", 1))
+    assert ask("October 2025 and December 2025").rows == (("Chennai", 0, 1), ("Mumbai", 1, 0), ("Pune", 1, 0))
+    assert ask("September 2025").rows == ()
+    assert ask("2026 Jan").status == "clarification"
+    assert ask("October 2025 for electronics").status != "answered"
 
 
 def test_yearly_order_counts_use_local_year_and_snapshot_without_ai(demo, ask_workspace, client, settings):

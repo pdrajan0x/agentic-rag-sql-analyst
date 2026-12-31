@@ -154,6 +154,10 @@ class Broker:
         self.blocked = set()
         self.resets = []
 
+    @property
+    def has_live_generation(self):
+        return any(slot.client.available and slot.verification is not None for slot in self.slots)
+
     def _timeout(self, limit=PROVIDER_TIMEOUT_SECONDS):
         return min(limit, self.deadline - monotonic())
 

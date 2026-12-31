@@ -243,6 +243,7 @@ def _trace_details(result, attempt_details, duration_ms, trace):
         "failure_category": failure if isinstance(failure, str) and failure in FAILURE_CATEGORIES else None,
         "fallback_reason": fallback,
         "attempts": attempt_details,
+        "generated_sql": _redact_sql(result.generated_sql) if result.sql_template else None,
         "sql": _redact_sql(trace.get("sql")) if result.status == InvestigationRun.Status.ANSWERED else None,
     }
 

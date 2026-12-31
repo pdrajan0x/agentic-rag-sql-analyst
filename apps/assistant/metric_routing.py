@@ -68,6 +68,32 @@ def month_mentions(question):
     ])
 
 
+def city_list_months(period, snapshot):
+    """Accept only complete month filters so other city qualifiers are never dropped."""
+    if not period:
+        return ()
+    parts = re.split(r"\s+and\s+|\s*,\s*(?=[a-z])", period.casefold())
+    mentions = []
+    for part in parts:
+        # Normalize year-first names separately from ISO dates and month-first names.
+        part = re.sub(r"^((?:19|20)\d{2})\s+([a-z]+)$", r"\2 \1", part.strip())
+        if not (_MONTH_PATTERN.fullmatch(part) or _ISO_MONTH.fullmatch(part)):
+            return None
+        _, year, month = month_mentions(part)[0]
+        mentions.append((year, month))
+    if len(mentions) > 2:
+        raise ClarificationNeeded("Choose one or two calendar months for the city list.")
+    latest = snapshot.astimezone(REPORT_TIME_ZONE).date().replace(day=1)
+    shared_year = next((year for year, _ in mentions if year), None)
+    periods = {
+        date(year or shared_year or latest.year - (month > latest.month), month, 1)
+        for year, month in mentions
+    }
+    if max(periods) > latest:
+        raise ClarificationNeeded("Choose months through the dataset snapshot.")
+    return tuple(sorted(periods))
+
+
 def _months(question, dataset):
     snapshot_month = dataset.snapshot.astimezone(REPORT_TIME_ZONE).date().replace(day=1)
     if _PARTIAL_PERIOD.search(question):

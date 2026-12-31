@@ -27,7 +27,11 @@
       {% endfor %}
     </ul>
   {% endif %}
-  {% if evidence.trace.sql %}
+  {% if evidence.trace.generated_sql %}
+    <div class="analysis-steps">
+      {% include "workspace/generated_sql.html" with proposal=evidence.trace.generated_sql executed=evidence.trace.sql redacted=True only %}
+    </div>
+  {% elif evidence.trace.sql %}
     <h3>Executed SQL</h3>
     <pre class="max-w-full overflow-x-auto whitespace-pre-wrap wrap-anywhere"><code>{{ evidence.trace.sql }}</code></pre>
   {% endif %}

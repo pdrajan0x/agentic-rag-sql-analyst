@@ -22,6 +22,8 @@
     </li>
   {% endfor %}
   </ol>
-  {% if answer.sql_template %}<details><summary>Reporting SQL</summary><pre><code data-sql>{{ answer.sql_template }}</code></pre></details>{% endif %}
+  {% if not trace_only and may_inspect_sql %}
+    {% include "workspace/generated_sql.html" with proposal=answer.generated_sql parameters=answer.query_parameters executed=answer.sql_template failure=answer.failure_category only %}
+  {% endif %}
   {% if not trace_only and not answer.metric and not answer.source_note and not answer.policy_search and not answer.return_comparison and not answer.schema_source_ids %}<p>No business definition or policy was applied.</p>{% endif %}
 </section>

@@ -303,6 +303,7 @@ class CloudflareProvider(_ChatProvider):
     def _body(self, request):
         return _generation_body(request, model=self.model, options={
             "max_tokens": request.max_output_tokens,
+            "reasoning_effort": "low",
             "response_format": {"type": "json_schema", "json_schema": request.schema},
             "options": {"rejectIfBusy": True},
         })
