@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 26  |  2026-12-31  |  Reliable evidence dialog reopening
+Revision 27  |  2026-12-31  |  Order counts by city and calendar year
 Current milestone   Public workspace deployed on Railway with live Cloudflare
                     generation verified. Hosted CI enabled on pushes and PRs.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -1937,3 +1937,18 @@ Readiness and a reviewed order count by city passed without any AI call.
 The volume used 91.7 MB of 500 MB. Sampled hourly memory peaks were
 0.3124 GB for Web and 0.0950 GB for PostgreSQL. Railway reported Free
 with available credit, no trial and no default payment method.
+
+GitHub Actions run 52978174314 passed the Django checks, Python and
+PostgreSQL tests, offline smoke suite and Chromium workflows at 851e636.
+The public mobile check reopened Evidence three times and restored focus.
+
+D-021 | 2026-12-31 | P12 | Yearly order counts
+The question "How many orders per city per year?" previously fell through
+to exploratory generation and failed during provider unavailability.
+The reviewed city report now groups by the order placement year in
+Asia/Kolkata when requested. It counts orders in all statuses through
+the active workspace snapshot. Years sort chronologically and cities
+sort by descending volume within each year. Keep the two-column result
+when only the city breakdown is requested. The 31 focused tests passed,
+including local midnight on New Year's Day, snapshot exclusion, reversed
+grouping terms, the single reporting query and zero provider attempts.

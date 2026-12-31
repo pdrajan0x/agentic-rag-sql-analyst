@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.test import Client
@@ -172,6 +172,33 @@ def test_city_list_uses_workspace_snapshot_without_ai(demo, ask_workspace, clien
     evidence = client.get(reverse("workspace:run_evidence", args=[response.context["investigation_run"].pk]))
     assert b"Distinct shipping cities from orders in this workspace" in evidence.content
     assert b"No definitions or policy passages" not in evidence.content
+
+
+def test_yearly_order_counts_use_local_year_and_snapshot_without_ai(demo, ask_workspace, client, settings):
+    settings.AI_ENABLED = settings.AI_FAKE_ENABLED = False
+    sample = Order.objects.filter(workspace=ask_workspace.workspace).first()
+    midnight = datetime(2024, 12, 31, 18, 30, tzinfo=UTC)
+    for ref, placed_at in (
+        ("prior", midnight - timedelta(seconds=1)),
+        ("current", midnight),
+        ("future", ask_workspace.snapshot + timedelta(seconds=1)),
+    ):
+        Order.objects.create(
+            workspace=sample.workspace, reference=ref, customer=sample.customer,
+            shipping_address=sample.shipping_address, shipping_city="Pune", placed_at=placed_at, status=sample.status,
+        )
+    route = select_ask_workspace(client, demo[1], ask_workspace)
+    for question in ("How many orders per city per year?", "Count orders by year and shipping city"):
+        response = client.post(route, {"question": question}, HTTP_HX_REQUEST="true")
+        answer = response.context["answer"]
+        assert answer.columns == ("City", "Year", "Orders")
+        assert answer.rows == (("Pune", 2024, 1), ("Mumbai", 2025, 3), ("Pune", 2025, 1))
+        assert b"No AI call" in response.content and b"Asia/Kolkata" in response.content
+        trace = response.context["investigation_run"].technical_trace.details
+        assert trace["sql_executions"] == 1 and not trace["attempts"]
+
+    total = client.post(route, {"question": "How many orders per city?"}).context["answer"]
+    assert total.columns == ("City", "Orders") and total.rows == (("Mumbai", 3), ("Pune", 2))
 
 
 def test_viewer_cannot_submit_and_input_is_bounded(demo, ask_workspace, client):

@@ -8,6 +8,7 @@ from typing import Literal, Protocol
 
 from django.db import DatabaseError
 from django.db.models import Count
+from django.db.models.functions import ExtractYear
 from django.utils.timezone import localdate
 
 from apps.accounts.models import Membership
@@ -33,6 +34,11 @@ from .providers import GenerationReply, GenerationRequest, Message, ProviderErro
 
 MAX_QUESTION_LENGTH = 500
 _GREETING = re.compile(r"(?:hi|hello|hey|good (?:morning|afternoon|evening))[.!?]*", re.IGNORECASE)
+_ORDER_COUNTS = re.compile(
+    r"(?:how many orders|(?:show |count )?(?:total )?orders|order counts?) (?:by|per|in each) "
+    r"(?:(?:shipping )?city(?: (?:by|per|and|for each|in each) (?:calendar )?year)?"
+    r"|(?:calendar )?year (?:by|per|and|for each|in each) (?:shipping )?city)"
+)
 _CITY_LIST = re.compile(
     r"(?:please\s+)?(?:(?:list|show)(?:\s+me)?(?:\s+all)?(?:\s+the)?\s+cities"
     r"(?:\s+in\s+(?:this|the|my)\s+(?:workspace|dataset))?"
@@ -86,11 +92,15 @@ def _require_analyst(user_id, workspace_id):
     require_capability(membership, Capability.ASK)
 
 
-def _order_counts(*, workspace_id, snapshot):
+def _order_counts(*, workspace_id, snapshot, yearly):
+    orders = Order.objects.filter(workspace_id=workspace_id, placed_at__lte=snapshot)
+    if yearly:
+        orders = orders.annotate(year=ExtractYear("placed_at", tzinfo=REPORT_TIME_ZONE))
+    dimensions = ("shipping_city", "year") if yearly else ("shipping_city",)
+    sort = ("year", "-total", "shipping_city") if yearly else ("-total", "shipping_city")
     return tuple(
-        Order.objects.filter(workspace_id=workspace_id, placed_at__lte=snapshot)
-        .values("shipping_city").annotate(total=Count("pk")).order_by("-total", "shipping_city")
-        .values_list("shipping_city", "total")[:ROW_LIMIT + 1]
+        orders.values(*dimensions).annotate(total=Count("pk")).order_by(*sort)
+        .values_list(*dimensions, "total")[:ROW_LIMIT + 1]
     )
 
 
@@ -385,12 +395,18 @@ def _run_investigation(user_id, workspace_id, question, broker, ranking, previou
     try:
         if not filters and dataset:
             text = question.casefold().strip(" .?!")
-            if re.fullmatch(r"(?:how many orders|(?:show |count )?(?:total )?orders|order counts?) (?:by|per|in each) (?:shipping )?city", text):
-                rows = budget.reviewed_query(_order_counts, workspace_id=workspace_id, snapshot=snapshot)
+            if _ORDER_COUNTS.fullmatch(" ".join(text.split())):
+                yearly = "year" in text
+                rows = budget.reviewed_query(_order_counts, workspace_id=workspace_id, snapshot=snapshot, yearly=yearly)
                 return Investigation(
-                    "answered", "Order volume by city", ("City", "Orders"), rows[:ROW_LIMIT],
+                    "answered", "Order volume by city and year" if yearly else "Order volume by city",
+                    ("City", "Year", "Orders") if yearly else ("City", "Orders"), rows[:ROW_LIMIT],
                     truncated=len(rows) > ROW_LIMIT, snapshot=snapshot,
-                    source_note="All order statuses, grouped by shipping city through the data snapshot.",
+                    source_note=(
+                        "All order statuses through the snapshot, grouped by shipping city and calendar year "
+                        "of placement in Asia/Kolkata." if yearly else
+                        "All order statuses, grouped by shipping city through the data snapshot."
+                    ),
                 )
             combined = _sales_and_returns(text, dataset, snapshot, ranking, user_id, budget)
             if combined is not None:
