@@ -1,9 +1,9 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 18  |  2026-12-31  |  P11 automated Railway deployment
-Current milestone   P10 offline evaluation verified. P11 automates Railway
-                    provisioning on the verified recurring Free plan.
+Revision 19  |  2026-12-31  |  P11 Railway demo online
+Current milestone   P10 offline evaluation and the recurring Free Railway
+                    demo are verified. Hosted CI and live AI checks are pending.
 Scope               P00-P11 core release. P12 post-release extensions.
-Spending ceiling    INR 0. No live provider or Railway service is enabled.
+Spending ceiling    INR 0. Railway runs on recurring Free. Live AI is disabled.
 
 Task states are TODO, ACTIVE, BLOCKED, DONE and DEFERRED. A DONE entry
 requires verification evidence. Each phase begins after the preceding
@@ -925,7 +925,7 @@ P11   Deploy the two-service Railway demo
 11.1  [DONE]  Build locked dependencies, compile CSS, run collectstatic and serve the
      Django WSGI app through Gunicorn on the platform port. Start with one
      worker and measure memory and request timing before increasing it.
-11.2  [ACTIVE]  Check current Railway limits and select a PostgreSQL image that supports
+11.2  [DONE]  Check current Railway limits and select a PostgreSQL image that supports
      pgvector. Test extension availability, privileges and persistence.
      Apply migrations and grants through a controlled release step. Load the
      demo profile once, then build the catalog and document index explicitly.
@@ -1766,5 +1766,15 @@ Railway plan for desirable-strength production previewed two additions
 with no deletions. The user approved switching from Trial to recurring
 Free. Railway confirmed an active Free subscription and no payment method.
 
+Applied the plan to desirable-strength production. The PostgreSQL and Web
+deployments at 563f439 both succeeded. The 500 MB private database volume
+is ready. Railway issued the public HTTPS domain. Through that domain,
+readiness, demo admin sign-in, the three-turn Net Sales and returns
+workflow, policy evidence and the manual report all passed. The hosted
+return result was two late out of four eligible. The Free subscription
+remained active with no payment method and a zero next-invoice amount.
+No model provider was enabled for the hosted smoke test.
+
+https://agentic-rag-sql-analyst-production.up.railway.app/
 https://docs.railway.com/infrastructure-as-code
 https://docs.railway.com/pricing/free-plan
