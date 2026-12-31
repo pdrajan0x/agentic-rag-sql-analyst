@@ -1,7 +1,7 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 17  |  2026-12-31  |  P11 Railway runtime configuration
-Current milestone   P10 offline evaluation verified. Hosted CI and Railway
-                    deployment await account checks.
+Revision 18  |  2026-12-31  |  P11 automated Railway deployment
+Current milestone   P10 offline evaluation verified. P11 automates Railway
+                    provisioning on the verified recurring Free plan.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
 
@@ -929,7 +929,7 @@ P11   Deploy the two-service Railway demo
      pgvector. Test extension availability, privileges and persistence.
      Apply migrations and grants through a controlled release step. Load the
      demo profile once, then build the catalog and document index explicitly.
-11.3  [BLOCKED]  Configure production settings, allowed hosts, trusted origins, HTTPS,
+11.3  [ACTIVE]  Configure production settings, allowed hosts, trusted origins, HTTPS,
      secure cookies, free-plan provider verification, secret storage and
      budget limits. Follow 06A. Disable DEBUG. Expose the web service only.
      Test after sleep, restart, redeployment and quota exhaustion.
@@ -1742,3 +1742,29 @@ user's Railway Web service.
 
 https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/#secret-key
 https://docs.railway.com/variables
+
+D-015 | 2026-12-31 | P11 | Automated Railway provisioning
+The Railway Infrastructure as Code definition creates a private pgvector
+service and a persistent 500 MB volume. Railway generates credentials and
+supplies a private connection URL to the Web service. The Web service gets
+only its own restricted database login and the scoped analytics readers.
+Bootstrap and migration credentials stay with PostgreSQL. Django includes
+Railway's generated hostname in the settings for host and CSRF validation.
+
+The database release runs migrations on the local socket before opening
+the database listener. On the first import it creates the synthetic Demo
+data, catalog, approved policy evidence and a randomly credentialed demo
+admin. Redeployment keeps the data and administrator. Existing manually
+configured numeric reader mappings remain supported. The automated deployment
+uses workspace slugs to find its restricted readers and the database still
+checks the workspace ID bound to each login.
+
+The local rehearsal built both images, provisioned a fresh volume, checked
+the restricted database roles, signed in with the generated administrator
+and served the default report before and after a database restart. The
+Railway plan for desirable-strength production previewed two additions
+with no deletions. The user approved switching from Trial to recurring
+Free. Railway confirmed an active Free subscription and no payment method.
+
+https://docs.railway.com/infrastructure-as-code
+https://docs.railway.com/pricing/free-plan

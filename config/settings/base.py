@@ -95,6 +95,18 @@ try:
 except ValueError:
     raise ImproperlyConfigured("ANALYTICS_DATABASE_URLS must map workspace IDs to connection URLs.") from None
 
+try:
+    ANALYTICS_DATABASE_URLS_BY_SLUG = json.loads(os.environ.get("ANALYTICS_DATABASE_URLS_BY_SLUG") or "{}")
+    if not isinstance(ANALYTICS_DATABASE_URLS_BY_SLUG, dict) or any(
+        not slug or not isinstance(url, str) or not url.strip()
+        for slug, url in ANALYTICS_DATABASE_URLS_BY_SLUG.items()
+    ):
+        raise ValueError
+except ValueError:
+    raise ImproperlyConfigured(
+        "ANALYTICS_DATABASE_URLS_BY_SLUG must map workspace slugs to connection URLs."
+    ) from None
+
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{validator}"}

@@ -5,7 +5,40 @@ workspace plan, usage, billing and hard stop before creating services. Keep
 live AI disabled until the Cloudflare and Groq accounts and free quotas have
 been verified separately. Check workspace billing again after the smoke test.
 
-## Services
+## Automated setup
+
+The Railway definition in `.railway/railway.ts` provisions the private
+PostgreSQL service and its volume, generates credentials on Railway, and
+wires the Web service to a restricted database login. PostgreSQL applies
+migrations before opening its network listener. On the initial import it
+seeds the synthetic demo, prepares policy evidence and creates the
+`railway-demo-admin` workspace account. Later starts preserve the data.
+The Web service includes Railway's public domain in its host and CSRF
+settings.
+
+From a Railway CLI session linked to the verified Free project, run:
+
+```sh
+npm ci
+railway config plan
+railway config apply
+railway domain --service agentic-rag-sql-analyst --port 8000
+```
+
+Use the domain command if the Web service has no public domain yet. Read
+the generated demo password privately from `ANALYST_DEMO_PASSWORD` in the
+**analyst-postgres** service variables. The Django runtime receives its own
+secret and least-privilege database credentials.
+
+For an existing service that already has a `SECRET_KEY`, set the local CLI
+environment flag `ANALYST_RAILWAY_PRESERVE_SECRET_KEY=true` for both Plan and
+Apply. Apply only a plan that preserves existing services, data and
+secrets. If the legacy Config File path is still configured on the Web
+service, use Railway's Config as Code cutover before applying the plan.
+The linked service can use its existing domain. See [Railway Infrastructure
+as Code](https://docs.railway.com/infrastructure-as-code).
+
+## Manually managed services
 
 - Web builds the root Dockerfile from the project's GitHub repository. Run
   one Gunicorn worker and two threads. Railway sets `PORT` and probes
@@ -67,7 +100,7 @@ Set `AI_ENABLED=true` and `AI_FAKE_ENABLED=false` and deploy the variable
 changes. Check **Settings → Free AI availability** as a workspace admin.
 The scoped reader and reviewed catalog still apply to exploratory queries.
 
-## First database release
+## First database release for manually managed services
 
 Run the following using the same image in an operator context that can reach
 the private PostgreSQL service. Supply bootstrap and migration URLs to that

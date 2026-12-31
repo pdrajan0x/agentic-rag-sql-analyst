@@ -93,7 +93,10 @@ class Command(BaseCommand):
             raise CommandError("Prepare seed-42 demo data, actors and the catalog in a disposable database.") from error
         except ValueError as error:
             raise CommandError(str(error)) from error
-        if live and str(dataset.workspace_id) not in settings.ANALYTICS_DATABASE_URLS:
+        if live and not (
+            str(dataset.workspace_id) in settings.ANALYTICS_DATABASE_URLS
+            or dataset.workspace.slug in settings.ANALYTICS_DATABASE_URLS_BY_SLUG
+        ):
             raise CommandError("Configure a restricted reader for the evaluation workspace before a live run.")
         if live and compare and pending_embeddings(CLOUDFLARE_NAMESPACE).exists():
             raise CommandError("Index current Cloudflare catalog embeddings before comparing live vector retrieval.")
