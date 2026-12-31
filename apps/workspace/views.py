@@ -149,7 +149,12 @@ def ask(request):
                     ("Net sales change", inr(change.net, signed=True)),
                     ("Unexplained accounting difference", inr(change.unexplained, signed=True)),
                 )
-            context.update(answer=result, answer_rows=rows, provider_attempts=broker.attempts)
+            context.update(
+                answer=result, answer_rows=rows, provider_attempts=broker.attempts,
+                show_run_evidence=result.status == "answered" or bool(
+                    result.schema_source_ids or result.policy_search or broker.attempts
+                ),
+            )
         context.update(sales_context=sales, filter_form=filter_form, context_token=_context_token(record))
     is_fragment = request.headers.get("HX-Request") == "true" and (
         request.headers.get("HX-History-Restore-Request") != "true"

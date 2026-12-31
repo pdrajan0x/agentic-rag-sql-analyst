@@ -77,7 +77,7 @@
         {% if answer.status == 'unavailable' or answer.status == 'rejected' %}
           <a class="btn btn-secondary" href="{{ report_url }}">Open net sales report</a>
         {% endif %}
-        {% if investigation_run %}
+        {% if investigation_run and show_run_evidence %}
           {% if answer.metric %}<p class="report-meta">Reviewed query · {{ answer.metric.name }} v{{ answer.metric.version }}</p>{% endif %}
           <div class="form-actions">
             <a class="btn btn-secondary" href="{% url 'workspace:run_evidence' investigation_run.pk %}"
@@ -91,13 +91,14 @@
               </form>
             {% endif %}
           </div>
-        {% elif answer.metric or answer.retrieval_mode or provider_attempts %}
+        {% elif answer.metric or answer.source_note or answer.retrieval_mode or provider_attempts %}
           <details class="report-definition">
             <summary>View evidence</summary>
             {% if answer.metric %}
               <p>{{ answer.metric.name }} · Metric v{{ answer.metric.version }}</p>
               <p>{{ answer.metric.description }}</p>
             {% endif %}
+            {% if answer.source_note %}<p>{{ answer.source_note }}</p>{% endif %}
             {% if answer.snapshot %}<p>Data snapshot {{ answer.snapshot|date:"j F Y, H:i" }} IST</p>{% endif %}
             {% if answer.retrieval_mode == 'keyword_only' %}<p>Catalog retrieval · Keyword search</p>{% endif %}
             {% if answer.retrieval_mode == 'hybrid' %}<p>Catalog retrieval · Keyword and vector search</p>{% endif %}
@@ -114,7 +115,7 @@
         {% endif %}
         {% if history_unavailable %}<p class="report-meta" role="status">Run history is temporarily unavailable.</p>{% endif %}
       </section>
-      {% if investigation_run %}{% include "workspace/run_evidence_dialog.html" with run_id=investigation_run.pk %}{% endif %}
+      {% if investigation_run and show_run_evidence %}{% include "workspace/run_evidence_dialog.html" with run_id=investigation_run.pk %}{% endif %}
     {% endif %}
   {% endif %}
 </div>

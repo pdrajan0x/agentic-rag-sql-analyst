@@ -152,6 +152,7 @@ def _snapshot_result(result, attribution):
         "decimal_columns": decimal_columns,
         "truncated": result.truncated or len(rows) != len(result.rows),
         "metric": asdict(result.metric) if result.metric else None,
+        "source_note": result.source_note,
         "filters": result.sales_context.serialize() if result.sales_context else None,
         "return_comparison": {
             "order_month": report.order_month.isoformat(), "cities": report.cities, "category_slug": report.category_slug,

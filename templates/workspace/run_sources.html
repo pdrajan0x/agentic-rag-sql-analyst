@@ -4,6 +4,7 @@
     <p>{{ result.metric.description }}</p>
   </div>
 {% endif %}
+{% if result.source_note %}<p>{{ result.source_note }}</p>{% endif %}
 {% if result.filters or result.return_comparison or run.snapshot_at %}
   <dl class="space-y-2 text-sm">
     {% if run.snapshot_at %}
@@ -35,6 +36,6 @@
 {% endif %}
 {% if evidence.missing_citations %}<p>{{ evidence.missing_citations }} cited passage{{ evidence.missing_citations|pluralize }} unavailable for this snapshot.</p>{% endif %}
 {% if result.policy.conflict_count %}<p>{{ result.policy.conflict_count }} policy version conflict{{ result.policy.conflict_count|pluralize }} require review.</p>{% endif %}
-{% if not result.metric and not evidence.citations and not evidence.missing_citations and not result.policy.conflict_count %}
+{% if not result.metric and not result.source_note and not evidence.citations and not evidence.missing_citations and not result.policy.conflict_count %}
   <p class="report-meta">No definitions or policy passages are attached to this run.</p>
 {% endif %}

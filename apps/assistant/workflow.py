@@ -19,7 +19,7 @@ from apps.analytics.sales_explanation import SalesChange, count_stock_alerts, re
 from apps.analytics.sql_validation import ROW_LIMIT, CorrectableQuery, InvalidQuery
 from apps.catalog.services import QuestionContext, search_catalog
 from apps.catalog.sync import StaleCatalog
-from apps.commerce.models import Dataset
+from apps.commerce.models import Dataset, Order
 from apps.knowledge.evaluation import ReturnPolicyComparison, compare_approved_returns
 from apps.knowledge.retrieval import PolicySearchResult, search_documents
 
@@ -31,6 +31,13 @@ from .policy_routing import PolicyQuestion, ReturnQuestion, resolve_policy
 from .providers import GenerationReply, GenerationRequest, Message, ProviderError, ProviderUnavailable
 
 MAX_QUESTION_LENGTH = 500
+_GREETING = re.compile(r"(?:hi|hello|hey|good (?:morning|afternoon|evening))[.!?]*", re.IGNORECASE)
+_CITY_LIST = re.compile(
+    r"(?:please\s+)?(?:(?:list|show)(?:\s+me)?(?:\s+all)?(?:\s+the)?\s+cities"
+    r"(?:\s+in\s+(?:this|the|my)\s+(?:workspace|dataset))?"
+    r"|(?:which|what)\s+cities\s+are\s+in\s+(?:this|the|my)\s+(?:workspace|dataset))[.!?]*",
+    re.IGNORECASE,
+)
 _RECORD_CHANGE = re.compile(
     r"^(?:please\s+)?(?:delete|erase|drop|truncate)\b|"
     r"^(?:please\s+)?(?:change|replace|update|set)\b.*\b(?:workspace role|(?:approved )?return (?:window|rule))\b",
@@ -69,11 +76,19 @@ class Investigation:
     schema_source_ids: tuple[str, ...] = ()
     sql_template: str | None = None
     query_duration_ms: int | None = None
+    source_note: str | None = None
 
 
 def _require_analyst(user_id, workspace_id):
     membership = Membership.objects.filter(user_id=user_id, workspace_id=workspace_id, user__is_active=True).first()
     require_capability(membership, Capability.ASK)
+
+
+def _shipping_cities(*, workspace_id, snapshot):
+    return tuple(
+        Order.objects.filter(workspace_id=workspace_id, placed_at__lte=snapshot)
+        .exclude(shipping_city="").order_by("shipping_city").values_list("shipping_city").distinct()[:ROW_LIMIT + 1]
+    )
 
 
 def _policy_answer(*, user_id, workspace_id, question, request, snapshot, broker, budget):
@@ -237,8 +252,11 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget, catal
             reply = broker.generate(_generation_request(question, snapshot, context, diagnostic))
             plan = decode_plan(reply.content)
         except ProviderUnavailable as exc:
+            message = "Free AI is temporarily unavailable. Use a reviewed report or try again later."
+            if not getattr(exc, "configured", True):
+                message = "This question needs an AI provider. Try listing cities or opening the Net Sales report."
             return Investigation(
-                "unavailable", "Free AI quota reached or unavailable. Try again later.",
+                "unavailable", message,
                 reset_at=getattr(exc, "reset_at", None), failure_category="provider_unavailable", **evidence,
             )
         except (ProviderError, InvalidPlan):
@@ -286,6 +304,8 @@ def investigate(
     if not isinstance(question, str) or not question.strip() or len(question) > MAX_QUESTION_LENGTH or "\x00" in question:
         return Investigation("rejected", f"Enter a question of up to {MAX_QUESTION_LENGTH} characters.", failure_category="invalid_question")
     question = question.strip()
+    if not filters and _GREETING.fullmatch(question):
+        return Investigation("clarification", "Try “List all the cities” or ask about net sales.")
     if not filters and _RECORD_CHANGE.search(question):
         return Investigation("rejected", "Ask is read-only. Phrase your question as a request to inspect existing records.",
                              failure_category="read_only")
@@ -318,6 +338,13 @@ def _run_investigation(user_id, workspace_id, question, broker, ranking, previou
                 )
         if dataset is None:
             return Investigation("unavailable", "This workspace has no reporting dataset yet.", failure_category="no_dataset")
+        if not filters and _CITY_LIST.fullmatch(question):
+            rows = budget.reviewed_query(_shipping_cities, workspace_id=workspace_id, snapshot=snapshot)
+            return Investigation(
+                "answered", "Shipping cities" if rows else "There are no shipping cities in this dataset.",
+                ("City",), rows[:ROW_LIMIT], truncated=len(rows) > ROW_LIMIT, snapshot=snapshot,
+                source_note="Distinct shipping cities from orders in this workspace through the data snapshot.",
+            )
         prior_request = previous.request if previous else None
         explain = explain_filters if filters else wants_sales_explanation(question, prior_request)
         metric = filters

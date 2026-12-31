@@ -1,9 +1,12 @@
+from datetime import timedelta
+
 import pytest
 from django.test import Client
 from django.urls import reverse
 
 from apps.accounts.models import Membership
 from apps.commerce.demo.service import seed_profile
+from apps.commerce.models import Order
 
 
 QUESTION = "Which cities had the biggest decline in net sales in November 2025 versus October 2025?"
@@ -58,6 +61,39 @@ def test_ranking_clarification_and_outage_fallback(demo, ask_workspace, client, 
     direct = client.post(route, {"question": QUESTION})
     assert "7,200" in direct.content.decode()
     assert client.get(reverse("workspace:net_sales")).status_code == 200
+
+
+def test_greeting_has_no_empty_evidence(demo, ask_workspace, client):
+    route = select_ask_workspace(client, demo[1], ask_workspace)
+    response = client.post(route, {"question": "hi"}, HTTP_HX_REQUEST="true")
+
+    assert response.context["answer"].status == "clarification"
+    assert b"List all the cities" in response.content
+    assert b"View evidence" not in response.content
+
+
+def test_city_list_uses_workspace_snapshot_without_ai(demo, ask_workspace, client, settings):
+    settings.AI_ENABLED = False
+    settings.AI_FAKE_ENABLED = False
+    datasets, _ = seed_profile("tiny", 42)
+    for dataset, city, placed_at in (
+        (ask_workspace, "Future City", ask_workspace.snapshot + timedelta(days=1)),
+        (datasets[1], "Other Workspace City", ask_workspace.snapshot),
+    ):
+        sample = Order.objects.filter(workspace=dataset.workspace).first()
+        Order.objects.create(
+            workspace=dataset.workspace, reference="city-list-test", customer=sample.customer,
+            shipping_address=sample.shipping_address, shipping_city=city, placed_at=placed_at, status=sample.status,
+        )
+    route = select_ask_workspace(client, demo[1], ask_workspace)
+    response = client.post(route, {"question": "list all the cities"}, HTTP_HX_REQUEST="true")
+
+    answer = response.context["answer"]
+    assert answer.status == "answered" and answer.columns == ("City",) and answer.rows == (("Mumbai",),)
+    assert b"View evidence" in response.content
+    evidence = client.get(reverse("workspace:run_evidence", args=[response.context["investigation_run"].pk]))
+    assert b"Distinct shipping cities from orders in this workspace" in evidence.content
+    assert b"No definitions or policy passages" not in evidence.content
 
 
 def test_viewer_cannot_submit_and_input_is_bounded(demo, ask_workspace, client):

@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 19  |  2026-12-31  |  P11 Railway demo online
+Revision 20  |  2026-12-31  |  P11 Railway demo online
 Current milestone   P10 offline evaluation and the recurring Free Railway
                     demo are verified. Hosted CI and live AI checks are pending.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -1717,6 +1717,22 @@ pending workspace connection. Use local Docker until the plan is verified.
 P10 and P11 references
 https://docs.github.com/en/billing/concepts/product-billing/github-actions
 https://docs.railway.com/pricing/free-plan
+
+D-016 | 2026-12-31 | P11 | Ask feedback and city lists
+The hosted screenshots showed an empty evidence dialog for a greeting and a
+provider fallback for a request to list all the cities. Ask now responds to
+standalone greetings with example questions. A reviewed query lists distinct
+shipping cities in the active workspace through the dataset snapshot. The run
+stores its source description and the evidence page displays it.
+
+The pick-ui-library review used Base UI Dialog as the accessibility
+reference and kept the existing native dialog and Django and HTMX actions.
+Ask shows the evidence action for answers and runs with source or provider
+detail. Questions that need a model identify when no provider is configured.
+
+The focused suite passed 41 tests, including greeting feedback, city list
+isolation across workspaces and snapshots, saved evidence and a disabled
+provider. The asset build and Chromium suite passed.
 https://docs.railway.com/deployments/healthchecks
 https://docs.railway.com/networking/public-networking/specs-and-limits
 

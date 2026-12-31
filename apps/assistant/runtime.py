@@ -34,9 +34,10 @@ ACCOUNT_ID = re.compile(r"[a-zA-Z0-9_-]{8,128}\Z")
 class BrokerUnavailable(ProviderUnavailable):
     message = "Free AI quota reached or unavailable. Try again later."
 
-    def __init__(self, reset_at=None):
+    def __init__(self, reset_at=None, *, configured=True):
         super().__init__()
         self.reset_at = reset_at
+        self.configured = configured
 
 
 @dataclass(frozen=True)
@@ -231,7 +232,11 @@ class Broker:
                 self._reconcile(reservation, response)
                 self.attempts.append(Attempt(provider, model, "completed", response.input_tokens, response.output_tokens))
                 return response
-        raise BrokerUnavailable(min(self.resets, default=None))
+        configured = any(
+            slot.client.available and (slot.client.provider == "fake" or slot.verification is not None)
+            for slot in self.slots
+        )
+        raise BrokerUnavailable(min(self.resets, default=None), configured=configured)
 
     def embed_question(self, text):
         return self._embed_question(

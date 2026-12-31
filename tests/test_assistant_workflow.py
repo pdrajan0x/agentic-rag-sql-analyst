@@ -10,6 +10,7 @@ from apps.analytics.gateway import AnalyticsTimeout, QueryResult
 from apps.analytics.sql_validation import validate_query
 from apps.assistant import workflow
 from apps.assistant.providers import GenerationReply, ProviderRejected, ProviderUnavailable
+from apps.assistant.runtime import Broker
 from apps.catalog.services import QuestionContext
 from apps.commerce.demo.goldens import RANKED_ALL, RANKED_ELECTRONICS
 from apps.commerce.demo.profiles import SNAPSHOT
@@ -142,6 +143,14 @@ def test_policy_and_provider_denials_are_not_repaired(dataset_workspace, order_c
     broker = StubBroker(bad_plan)
     result = ask(dataset_workspace, "How many order lines are there?", broker)
     assert result.status == outcome and len(broker.requests) == 1
+
+
+def test_exploration_reports_when_no_provider_is_configured(dataset_workspace, order_catalog):
+    result = ask(dataset_workspace, "How many order lines are there?", Broker(()))
+
+    assert result.status == "unavailable"
+    assert result.failure_category == "provider_unavailable"
+    assert "needs an AI provider" in result.message
 
 
 def test_timeout_and_unsupported_narrative_preserve_safety(dataset_workspace, order_catalog, monkeypatch):
