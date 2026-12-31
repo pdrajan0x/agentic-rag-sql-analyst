@@ -1,4 +1,7 @@
 <a href="{% url 'workspace:ask' %}"{% if request.resolver_match.url_name == "ask" %} aria-current="page"{% endif %}>Ask</a>
+{% if may_inspect_sql %}
+  <a href="{% url 'workspace:sql_query' %}"{% if request.resolver_match.url_name == "sql_query" %} aria-current="page"{% endif %}>SQL query</a>
+{% endif %}
 {% if may_read_reports %}
   <a href="{% url 'workspace:saved_reports' %}"{% if request.resolver_match.url_name == "saved_reports" or request.resolver_match.url_name == "net_sales" %} aria-current="page"{% endif %}>Reports</a>
 {% endif %}

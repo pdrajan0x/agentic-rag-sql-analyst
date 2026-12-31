@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 21  |  2026-12-31  |  P11 Railway demo online
+Revision 22  |  2026-12-31  |  P12 manual SQL
 Current milestone   P10 offline evaluation and the recurring Free Railway
                     demo are verified. Hosted CI and live AI checks are pending.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -950,6 +950,8 @@ P12   Optional extensions after release
      budgets, validation and audit trail. Test with a second client.
 12.3  [DEFERRED]  Consider reranking, semantic caching, model routing or background jobs
      individually. Record the measured problem each is meant to solve.
+12.4  [ACTIVE]  Provide an analyst SQL page for read-only queries and tabular results.
+     Use the existing restricted reporting gateway and active dataset snapshot.
 Pass Each enabled extension has tests and a before/after measurement. Leave
      unused extensions DEFERRED. Preserve the two-service baseline by default.
 
@@ -1799,5 +1801,27 @@ remained active with no payment method and a zero next-invoice amount.
 No model provider was enabled for the hosted smoke test.
 
 https://agentic-rag-sql-analyst-production.up.railway.app/
+
+D-017 | 2026-12-31 | P12 | Manual SQL query page
+Add SQL query to the workspace navigation for analysts and admins. The editor
+starts with an order-line count by city and lists the approved views and
+columns. It accepts named values as a JSON object and renders returned
+columns, rows and NULL values in a table. The result reports execution time
+or the output limit, and empty results have a separate state.
+
+GET and POST check the SQL capability. A stale tab must reopen the editor
+after a workspace switch. The existing gateway uses the active workspace's
+restricted reader and binds the active dataset snapshot. The same SELECT
+policy, statement timeout, row and byte limits apply. Queries and results
+are rendered for the request without creating investigation runs.
+
+The pinned pick-ui-library choice was Base UI Field as the label and
+validation reference. Use native Django fields, a semantic table and HTMX
+with a complete page response for normal form submissions.
+
+The asset build and Django check passed. The SQL page, analytics boundary
+and Chromium test selection passed 33 tests. The starter and a parameterized
+Mumbai query each returned four Tiny A order lines through the local reader.
+https://base-ui.com/react/components/field
 https://docs.railway.com/infrastructure-as-code
 https://docs.railway.com/pricing/free-plan

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}SQL query | Database Analyst{% endblock %}
+{% block workspace_content %}
+  <header class="page-heading">
+    <h1>SQL query</h1>
+    <p>Run a read-only PostgreSQL query on your workspace data.</p>
+  </header>
+  {% include "workspace/sql_query_panel.html" %}
+  <p id="sql-request-error" class="notice notice-error" role="alert" hidden></p>
+{% endblock %}

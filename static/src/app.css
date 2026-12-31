@@ -99,6 +99,11 @@
   .ask-form .form-actions { @apply items-center; }
   .ask-pending { @apply invisible text-sm text-muted; }
   .ask-form.htmx-request .ask-pending { @apply visible; }
+  .sql-form .field { @apply min-w-0 max-w-none; }
+  .sql-form .field textarea { @apply resize-y font-mono text-sm; }
+  .sql-form .form-actions { @apply items-center; }
+  .sql-pending { @apply invisible text-sm text-muted; }
+  .sql-form.htmx-request .sql-pending { @apply visible; }
   .report-fields { @apply grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-4; }
   .report-fields .form-actions { @apply col-span-full items-center; }
   .report-pending { @apply invisible text-sm text-muted; }

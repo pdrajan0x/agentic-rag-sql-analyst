@@ -40,6 +40,11 @@ for (const failure of ["htmx:responseError", "htmx:sendError", "htmx:timeout"]) 
   document.addEventListener(failure, (event) => {
     const dialog = event.detail.elt?.closest(".evidence-dialog");
     if (dialog?.open) setEvidenceStatus(dialog, "Evidence is unavailable. Use the full evidence page to check access.");
+    if (event.detail.target?.id === "sql-query-panel") {
+      const error = document.getElementById("sql-request-error");
+      error.textContent = "The query request could not be completed. Check your workspace access and try again.";
+      error.hidden = false;
+    }
   });
 }
 
@@ -48,6 +53,13 @@ window.addEventListener("pageshow", (event) => {
 });
 
 document.addEventListener("htmx:afterSwap", (event) => {
+  if (event.detail.target.id === "sql-query-panel") {
+    document.getElementById("sql-request-error").hidden = true;
+    const panel = document.getElementById("sql-query-panel");
+    const target = panel?.querySelector("[aria-invalid='true']") ?? panel?.querySelector("[data-sql-feedback]");
+    target?.focus();
+    return;
+  }
   if (event.detail.target.id === "ask-panel") {
     const panel = document.getElementById("ask-panel");
     const target = panel?.querySelector("[aria-invalid='true'], #ask-context-status, #ask-finding");

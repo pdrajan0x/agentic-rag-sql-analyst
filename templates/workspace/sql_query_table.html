@@ -1,0 +1,12 @@
+{% extends "components/table.html" %}
+{% load l10n %}
+{% block table_content %}
+  <thead>
+    <tr>{% for column in result.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+    {% for row in result.rows %}
+      <tr>{% for value in row %}<td>{{ value|default_if_none:"NULL"|unlocalize }}</td>{% endfor %}</tr>
+    {% endfor %}
+  </tbody>
+{% endblock %}
