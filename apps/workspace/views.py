@@ -55,7 +55,7 @@ def ask(request):
                 "placed_at",
             ).values_list("placed_at", flat=True).first()
         context.update(ask_form=form, dataset=dataset, earliest_order=earliest)
-        if submitted and dataset and form.is_valid():
+        if submitted and form.is_valid():
             broker = start_broker(synthetic=membership.workspace.is_synthetic)
             result = investigate(
                 user_id=request.user.pk, workspace_id=membership.workspace_id,

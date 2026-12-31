@@ -212,19 +212,33 @@ class Broker:
         raise BrokerUnavailable(min(self.resets, default=None))
 
     def embed_question(self, text):
+        return self._embed_question(
+            text, fake_namespace=FAKE_NAMESPACE, has_live_vectors=lambda: CatalogEmbedding.objects.filter(
+                namespace=CLOUDFLARE_NAMESPACE, fingerprint=F("entry__fingerprint"),
+            ).exists(),
+        )
+
+    def embed_policy_question(self, text, **scope):
+        from apps.knowledge.ingestion import POLICY_FAKE_NAMESPACE
+        from apps.knowledge.retrieval import has_current_embeddings
+
+        return self._embed_question(
+            text, fake_namespace=POLICY_FAKE_NAMESPACE,
+            has_live_vectors=lambda: has_current_embeddings(namespace=CLOUDFLARE_NAMESPACE, **scope),
+        )
+
+    def _embed_question(self, text, *, fake_namespace, has_live_vectors):
         if self.embedding_attempted or self._timeout() <= 0:
             return None
         self.embedding_attempted = True
         for slot in self.slots:
             client = slot.client
             if client.provider == "fake":
-                return FAKE_NAMESPACE, FakeEmbedder.vector(embedding_input(text))
+                return fake_namespace, FakeEmbedder.vector(embedding_input(text))
             if client.provider != "cloudflare" or not client.available or slot.verification is None:
                 continue
             try:
-                if not CatalogEmbedding.objects.filter(
-                    namespace=CLOUDFLARE_NAMESPACE, fingerprint=F("entry__fingerprint"),
-                ).exists():
+                if not has_live_vectors():
                     return None
                 texts = [embedding_input(text)]
                 reservation = self._reservation(slot, CLOUDFLARE_MODEL, client.embedding_input_bound(texts))

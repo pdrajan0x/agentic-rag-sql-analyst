@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ citation.title }} | Database Analyst{% endblock %}
+{% block workspace_content %}
+  <div class="page-heading">
+    <h1>{{ citation.title }}</h1>
+    {% if event_on %}<p>Policy evidence for {{ event_on|date:"j F Y" }}</p>{% endif %}
+  </div>
+  <article class="surface">
+    {% include "workspace/policy_passage.html" %}
+    {% if may_manage and citation.area == 'returns' %}
+      <a class="btn btn-secondary" href="{% url 'workspace:policy_approve' citation.passage_id %}">Review for rule approval</a>
+    {% endif %}
+  </article>
+{% endblock %}

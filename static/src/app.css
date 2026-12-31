@@ -117,4 +117,6 @@
   .report-chart { @apply relative h-64; }
   .report-definition { @apply space-y-2 border-t border-divider pt-4 text-sm text-muted; }
   .report-definition summary { @apply w-fit cursor-pointer font-medium text-ink; }
+  .policy-link { @apply font-medium text-primary underline underline-offset-2 wrap-anywhere; }
+  .policy-passage { @apply border-s-2 border-divider ps-4 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere; }
 }

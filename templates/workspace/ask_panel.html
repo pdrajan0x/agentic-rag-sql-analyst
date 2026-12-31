@@ -9,13 +9,13 @@
     {% endif %}
   {% elif not may_ask %}
     {% include "components/empty_state.html" with heading="Viewer access" description="Your role can use standard reports." action_url=report_url action_label="Open net sales report" %}
-  {% elif not dataset %}
-    {% include "components/empty_state.html" with heading="No data snapshot" description="This workspace needs a data snapshot to answer questions." %}
   {% else %}
     <section class="surface" aria-label="Ask a question">
+      {% if dataset %}
       <p class="report-meta">
         {% if earliest_order %}Orders from {{ earliest_order|date:"j F Y" }} · {% endif %}Snapshot {{ dataset.snapshot|date:"j F Y" }} · Asia/Kolkata
       </p>
+      {% endif %}
       <form class="form-stack ask-form" method="post" action="{% url 'workspace:ask' %}"
             hx-post="{% url 'workspace:ask' %}" hx-target="#ask-panel" hx-swap="outerHTML"
             hx-sync="#ask-panel:drop" hx-disabled-elt="find fieldset">
@@ -57,6 +57,12 @@
         {% endif %}
         {% if answer.rows %}
           {% include "workspace/ask_table.html" with table_label="Question results" %}
+        {% endif %}
+        {% if answer.policy_search %}
+          {% include "workspace/policy_search.html" with search=answer.policy_search %}
+        {% endif %}
+        {% if answer.return_comparison %}
+          {% include "workspace/return_comparison.html" with report=answer.return_comparison %}
         {% endif %}
         {% if answer.truncated %}<p class="report-meta">The result reached the display limit.</p>{% endif %}
         {% if answer.reset_at %}<p class="report-meta">Next available quota window {{ answer.reset_at|date:"j F Y, H:i" }} IST.</p>{% endif %}

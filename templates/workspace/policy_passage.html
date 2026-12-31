@@ -1,0 +1,7 @@
+<div class="content-stack">
+  <p class="report-meta">
+    {{ citation.document_id }} · Version {{ citation.version }} · {{ citation.section }}<br>
+    Effective {{ citation.effective_from|date:"j F Y" }}{% if citation.effective_to %} until {{ citation.effective_to|date:"j F Y" }} (exclusive){% endif %}
+  </p>
+  <blockquote class="policy-passage">{{ citation.text }}</blockquote>
+</div>

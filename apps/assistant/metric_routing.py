@@ -45,17 +45,21 @@ def _match_name(question, name):
     return bool(terms and re.search(r"(?<!\w)" + r"[\s-]+".join(map(re.escape, terms)) + r"(?!\w)", question))
 
 
-def _months(question, dataset):
-    snapshot_month = dataset.snapshot.astimezone(REPORT_TIME_ZONE).date().replace(day=1)
-    if _PARTIAL_PERIOD.search(question):
-        raise ClarificationNeeded("Which two calendar months should I compare?")
-    mentions = [
+def month_mentions(question):
+    return sorted([
         (match.start(), int(match[1]), int(match[2])) for match in _ISO_MONTH.finditer(question)
     ] + [
         (match.start(), int(match[2]) if match[2] else None, _MONTHS[match[1]])
         for match in _MONTH_PATTERN.finditer(question)
         if match[1] != "may" or match[2] or not re.match(r"\s+i\b", question[match.end():])
-    ]
+    ])
+
+
+def _months(question, dataset):
+    snapshot_month = dataset.snapshot.astimezone(REPORT_TIME_ZONE).date().replace(day=1)
+    if _PARTIAL_PERIOD.search(question):
+        raise ClarificationNeeded("Which two calendar months should I compare?")
+    mentions = month_mentions(question)
     if len(mentions) > 2:
         raise ClarificationNeeded("Which two calendar months should I compare?")
     if not mentions:
@@ -66,7 +70,7 @@ def _months(question, dataset):
 
     anchor = next((date(year, month, 1) for _, year, month in mentions if year), None)
     periods = []
-    for _, year, month in sorted(mentions):
+    for _, year, month in mentions:
         if year is None and anchor:
             year = min(range(anchor.year - 1, anchor.year + 2), key=lambda y: abs((y - anchor.year) * 12 + month - anchor.month))
         if year is None:

@@ -1,0 +1,13 @@
+<div class="content-stack">
+  {% for citation in citations %}
+    <article class="content-stack">
+      <h3>
+        <a class="policy-link"
+           href="{% url 'workspace:policy_citation' membership.workspace_id citation.passage_id citation.source_revision citation.content_hash %}{% if event_on %}?on={{ event_on|date:'Y-m-d' }}{% endif %}">
+          {{ citation.title }}<span class="sr-only"> (v{{ citation.version }}, {{ citation.section }})</span>
+        </a>
+      </h3>
+      {% include "workspace/policy_passage.html" %}
+    </article>
+  {% endfor %}
+</div>

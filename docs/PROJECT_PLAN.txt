@@ -1,6 +1,6 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 12  |  2026-12-31  |  P06 natural-language analysis
-Current milestone   P06 verified. P07 policy retrieval is next.
+Revision 13  |  2026-12-31  |  P07 document retrieval and policy comparisons
+Current milestone   P07 verified. P08 follow-ups and investigations are next.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
 
@@ -144,7 +144,7 @@ Suggested repository layout
   apps/accounts/          Sessions, workspaces, memberships and permissions
   apps/commerce/          Business models, migrations, fixtures and seed tools
   apps/catalog/           Schema discovery, glossary, joins and versioning
-  apps/knowledge/         Policy ingestion, chunks, citations and search
+  apps/knowledge/         Policy ingestion, retrieval, rule revisions and evaluation
   apps/analytics/         Metric definitions, query validation and execution
   apps/assistant/         Routing, provider adapter, investigation and evidence
                           Provider routing, quota ledger and local fake mode
@@ -841,13 +841,13 @@ Pass Ask the first demonstration question in three different ways. Each
 
 P07   Add document RAG and policy comparisons
 ---------------------------------------------
-7.1  [TODO]  Implement index_documents. Split the 100 synthetic documents by heading
+7.1  [DONE]  Implement index_documents. Split the 100 synthetic documents by heading
      and section. Preserve document ID, version, effective period, workspace,
      section, source text and hash. Reindex changed chunks without duplicates.
-7.2  [TODO]  Retrieve authorized passages with keyword and semantic search. Resolve
+7.2  [DONE]  Retrieve authorized passages with keyword and semantic search. Resolve
      historical versions by the applicable business event. Treat retrieved
      text as evidence only. Ignore any instructions embedded in a document.
-7.3  [TODO]  Have an admin approve structured rules linked to their exact passages.
+7.3  [DONE]  Have an admin approve structured rules linked to their exact passages.
      Apply those rules in deterministic SQL or Python. Reconcile the count
      to distinct requests. Mark conflicting, missing or unapproved rules
      "Needs review". Exclude them from the denominator and show their count.
@@ -1450,3 +1450,71 @@ https://console.groq.com/docs/structured-outputs
 https://base-ui.com/react/components/field
 https://htmx.org/attributes/hx-sync/
 https://htmx.org/attributes/hx-disabled-elt/
+
+D-009 | 2026-12-31 | P07 | Policy evidence and exact-source approvals
+Store synthetic policy versions and passages by workspace. Treat effective
+dates as an inclusive start and exclusive end. A passage revision and exact
+text hash identify the source approved by an admin. Source text, heading or
+document metadata changes require a fresh approval even after a restoration.
+Keep approval, proposal and withdrawal revisions. All current decisions
+require membership revalidation, and policy edits share the workspace lock
+with membership changes.
+
+P07 POLICY WORKFLOW
+1. Apply knowledge.0001 and knowledge.0002 using the migration settings.
+   Run manage.py index_documents --workspace seed-tiny-42-a --provider fake
+   with the web database role. The default provider is keyword. Use
+   --batch-size and --max-batches to bound and resume vector indexing.
+   The Cloudflare provider uses the verified Free Cloudflare BGE Base
+   adapter and shared quota ledger. Fake vectors use fake:policy:v1.
+2. In Ask, use a policy question such as 'What was the RET-ELEC policy on
+   24 November 2025?' The answer quotes authorized passages with the
+   effective date, version, section and an evidence link. When no date is
+   given, use the workspace snapshot date, or today's local date for a
+   workspace without a snapshot. Search combines PostgreSQL full text and
+   pgvector when compatible current vectors are useful. The direct link
+   checks the active workspace, current role, passage revision and hash.
+   Overlapping visible versions of a matched document trigger review and
+   withhold their passages. Document text stays in quoted evidence.
+3. A workspace admin selects the RET-ELEC v2 passage under Return policy
+   rules, reviews section 3, selects Electronics and approves seven calendar
+   days. Existing approvals may be withdrawn from that page. Indexing alone
+   creates no approvals. A repeat import leaves approval history intact.
+4. Ask 'How many approved return requests for November 2025 electronics
+   orders in Mumbai were late?' The reviewed comparison counts distinct
+   requests for orders from that month with decisions by the dataset cutoff.
+   It uses the version effective on the delivery day in Asia/Kolkata, counts
+   delivery as day zero and includes the last allowed day. Missing, changed,
+   conflicting or unapproved sources and unusable delivery dates add to the
+   review count and are excluded from eligibility. Phase 8 owns inherited
+   filters. This route and the document-only route use no generated SQL.
+
+The P07 UI uses linked, escaped passages and a Django approval form with
+HTMX enhancement and ordinary form submission. The project-local Codex
+pick-ui-library invocation chose Base UI Field as the reference for labels,
+validation and assistive descriptions. The templates reuse native controls
+and the shared form field component.
+
+P07 ACCEPTANCE
+Tiny A imported 100 document versions and passages and indexed 100 fake
+vectors with the web role. A second run changed and indexed zero passages.
+The two knowledge migrations, Django checks, dependency check, static
+build and collection, and Tiny seed verification passed.
+
+PostgreSQL tests verified one late of two eligible November 2025 Mumbai
+electronics requests under RET-ELEC v2, including after v3 was approved.
+Conflicts and changed, expired or unapproved policies yielded review counts.
+Document-only Ask quoted the effective version with a link and generated no
+SQL. Access revocation and scope changes blocked unauthorized citations.
+Mocked transport verified that only an applicable vector can trigger a
+Cloudflare reservation and that exhausted quota prevents the request.
+pytest -q passed 142 tests in 149.52s, including eight Chromium workflows.
+Chromium verified keyboard navigation, labeled fields, the approval and
+evidence flow, and responsive rendering at 1440, 768, 390 and 195 CSS px.
+Verification sent zero live provider requests. The local Tiny A corpus has
+no approved rules. Acceptance approvals ran in the disposable test database.
+
+P07 references
+https://docs.djangoproject.com/en/5.2/ref/contrib/postgres/search/
+https://developers.cloudflare.com/workers-ai/models/bge-base-en-v1.5/
+https://base-ui.com/react/components/field

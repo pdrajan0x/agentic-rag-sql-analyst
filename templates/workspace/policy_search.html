@@ -1,0 +1,11 @@
+<p class="report-meta">Effective on {{ search.event_on|date:"j F Y" }} · {% if search.mode == 'hybrid' %}Keyword and vector search{% else %}Keyword search{% endif %}</p>
+{% if search.conflicts %}
+  <ul class="list-disc space-y-1 ps-5">
+    {% for conflict in search.conflicts %}
+      <li>Needs review: {{ conflict.document_id }} has overlapping versions {{ conflict.versions|join:", " }}.</li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% if search.citations %}
+  {% include "workspace/policy_evidence.html" with citations=search.citations event_on=search.event_on %}
+{% endif %}

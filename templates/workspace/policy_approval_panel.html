@@ -1,0 +1,21 @@
+<section class="surface" id="policy-approval-panel" aria-labelledby="approval-source">
+  <h2 id="approval-source" tabindex="-1">{{ citation.title }}</h2>
+  {% include "workspace/policy_passage.html" %}
+  {% url 'workspace:policy_approve' citation.passage_id as approval_url %}
+  <form method="post" action="{{ approval_url }}" class="form-stack"
+        hx-post="{{ approval_url }}" hx-target="#policy-approval-panel" hx-swap="outerHTML"
+        hx-sync="#policy-approval-panel:drop" hx-disabled-elt="find fieldset">
+    {% csrf_token %}
+    {% include "components/form_errors.html" %}
+    {% if form.non_field_errors %}<a class="policy-link" href="{{ approval_url }}">Reload current passage</a>{% endif %}
+    {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+    <fieldset class="form-stack">
+      {% for field in form.visible_fields %}
+        {% include "components/field.html" %}
+      {% endfor %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Approve rule</button>
+      </div>
+    </fieldset>
+  </form>
+</section>

@@ -50,6 +50,37 @@ test("Ask focuses the checked result and answers a ranking clarification", async
   await expect(prompt).toHaveValue("Best city?");
 });
 
+test("policy evidence and approval produce a historical return comparison", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 860 });
+  await openAsk(page);
+  const prompt = page.getByLabel("Question", { exact: true });
+  await prompt.fill("What was the RET-ELEC policy on 24 November 2025?");
+  await page.getByRole("button", { name: "Run question" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Relevant policy passages" })).toBeFocused();
+  await expect(page.getByText("Effective on 24 November 2025", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: /Electronics return window \(v2/ }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Electronics return window" })).toBeVisible();
+  await expect(page.getByRole("blockquote")).toContainText("seven calendar days");
+  await page.getByRole("link", { name: "Review for rule approval" }).press("Enter");
+  await page.getByLabel("Checkout category").selectOption("electronics");
+  await page.getByLabel("Calendar days after delivery").fill("7");
+  await page.getByRole("button", { name: "Approve rule", exact: true }).press("Enter");
+  await expect(page.getByText("Return rule approved.")).toBeVisible();
+
+  await page.goto("/ask/");
+  await prompt.fill("How many approved return requests for November 2025 electronics orders in Mumbai were late?");
+  await page.getByRole("button", { name: "Run question" }).press("Enter");
+  await expect(page.getByText("1 late out of 2 eligible")).toBeVisible();
+  await page.getByText("View applied policy evidence").press("Enter");
+  await expect(page.getByRole("blockquote")).toBeVisible();
+  for (const width of [1440, 768, 390, 195]) {
+    await page.setViewportSize({ width, height: 860 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await page.setViewportSize({ width: 390, height: 860 });
+  await page.screenshot({ path: "test-results/policy-comparison-390.png", fullPage: true });
+});
+
 test.describe("Ask without scripting", () => {
   test.use({ javaScriptEnabled: false });
 

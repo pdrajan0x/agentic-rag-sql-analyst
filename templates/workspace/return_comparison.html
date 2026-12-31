@@ -1,0 +1,20 @@
+<p class="report-meta">
+  {{ report.cities|join:", "|default:"All cities" }} · {{ report.category_slug|default:"All categories" }} · Snapshot {{ answer.snapshot|date:"j F Y, H:i" }} IST
+</p>
+<p><strong>{{ report.late }} late out of {{ report.eligible }} eligible</strong> approved return requests. {{ report.on_time }} on time.</p>
+<p>
+  {{ report.total_approved }} distinct approved requests. {{ report.needs_review }} need{{ report.needs_review|pluralize:"s," }} review.
+  {% if report.needs_review %}The eligible count excludes requests that need review.{% endif %}
+</p>
+{% if report.reason_counts %}
+  <ul class="list-disc space-y-1 ps-5" aria-label="Needs review reasons">
+    {% for reason, count in report.reason_counts.items %}<li>{{ reason }} ({{ count }})</li>{% endfor %}
+  </ul>
+{% endif %}
+{% if report.citations %}
+  <details class="report-definition">
+    <summary>View applied policy evidence</summary>
+    <p>The effective version is evaluated on the delivery date in Asia/Kolkata.</p>
+    {% include "workspace/policy_evidence.html" with citations=report.citations %}
+  </details>
+{% endif %}

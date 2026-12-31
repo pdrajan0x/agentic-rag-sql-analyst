@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Approve return rule | Database Analyst{% endblock %}
+{% block workspace_content %}
+  <div class="page-heading">
+    <a class="policy-link" href="{% url 'workspace:policy_rules' %}">Return policy rules</a>
+    <h1>Approve return rule</h1>
+  </div>
+  {% include "workspace/policy_approval_panel.html" %}
+{% endblock %}

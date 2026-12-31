@@ -17,6 +17,12 @@ document.addEventListener("htmx:afterSwap", (event) => {
     target?.focus();
     return;
   }
+  if (event.detail.target.id === "policy-approval-panel") {
+    const panel = document.getElementById("policy-approval-panel");
+    const target = panel?.querySelector("[aria-invalid='true']") ?? panel?.querySelector("#approval-source");
+    target?.focus();
+    return;
+  }
   if (event.detail.target.id !== "access-panel") return;
   const invalid = document.querySelector("#access-panel [aria-invalid='true']");
   if (invalid) {

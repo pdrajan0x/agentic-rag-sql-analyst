@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import Literal, Protocol
 
 from django.db import DatabaseError
+from django.utils.timezone import localdate
 
 from apps.accounts.models import Membership
 from apps.accounts.permissions import Capability, require_capability
@@ -17,9 +18,12 @@ from apps.analytics.sql_validation import ROW_LIMIT, CorrectableQuery, InvalidQu
 from apps.catalog.services import QuestionContext, search_catalog
 from apps.catalog.sync import StaleCatalog
 from apps.commerce.models import Dataset
+from apps.knowledge.evaluation import ReturnPolicyComparison, compare_approved_returns
+from apps.knowledge.retrieval import PolicySearchResult, search_documents
 
 from .metric_routing import ClarificationNeeded, MetricRequest, resolve_metric
 from .plans import PLAN_SCHEMA, InvalidPlan, NumericClaim, decode_plan
+from .policy_routing import PolicyQuestion, ReturnQuestion, resolve_policy
 from .providers import GenerationReply, GenerationRequest, Message, ProviderError, ProviderUnavailable
 
 MAX_QUESTION_LENGTH = 500
@@ -29,6 +33,8 @@ class Broker(Protocol):
     def generate(self, request: GenerationRequest) -> GenerationReply: ...
 
     def embed_question(self, question: str) -> tuple[str, Sequence[float]] | None: ...
+
+    def embed_policy_question(self, text: str, **scope) -> tuple[str, Sequence[float]] | None: ...
 
 
 @dataclass(frozen=True)
@@ -44,11 +50,40 @@ class Investigation:
     retrieval_mode: str | None = None
     findings: tuple[str, ...] = ()
     reset_at: datetime | None = None
+    policy_search: PolicySearchResult | None = None
+    return_comparison: ReturnPolicyComparison | None = None
 
 
 def _require_analyst(user_id, workspace_id):
     membership = Membership.objects.filter(user_id=user_id, workspace_id=workspace_id, user__is_active=True).first()
     require_capability(membership, Capability.ASK)
+
+
+def _policy_answer(*, user_id, workspace_id, question, request, snapshot, broker):
+    scope = {"user_id": user_id, "workspace_id": workspace_id}
+    if isinstance(request, ReturnQuestion):
+        comparison = compare_approved_returns(
+            **scope, order_month=request.order_month, cities=request.cities or None, category_slug=request.category_slug,
+        )
+        return Investigation(
+            "answered", f"Approved return timing for {request.order_month:%B %Y}", snapshot=snapshot,
+            return_comparison=comparison,
+        )
+
+    scope.update(event_on=request.event_on, document_id=request.document_id)
+    try:
+        embedding = broker.embed_policy_question(question, **scope)
+    except ProviderError:
+        embedding = None
+    namespace, vector = embedding or (None, None)
+    evidence = search_documents(**scope, question=question, namespace=namespace, vector=vector)
+    if evidence.citations:
+        message = "Relevant policy passages"
+    elif evidence.conflicts:
+        message = "Overlapping policy versions need review"
+    else:
+        message = "No policy passages matched the question and date"
+    return Investigation("answered", message, snapshot=snapshot, policy_search=evidence)
 
 
 def _metric_answer(dataset: Dataset, request: MetricRequest, snapshot: datetime) -> Investigation:
@@ -206,9 +241,21 @@ def investigate(*, user_id: int, workspace_id: int, question: str, broker: Broke
         return Investigation("rejected", f"Enter a question of up to {MAX_QUESTION_LENGTH} characters.")
     question = question.strip()
     dataset = Dataset.objects.filter(workspace_id=workspace_id).first()
+    snapshot = dataset.snapshot.astimezone(REPORT_TIME_ZONE) if dataset else None
+    try:
+        policy = resolve_policy(question, dataset, snapshot.date() if snapshot else localdate(timezone=REPORT_TIME_ZONE))
+        if isinstance(policy, (PolicyQuestion, ReturnQuestion)):
+            result = _policy_answer(
+                user_id=user_id, workspace_id=workspace_id, question=question, request=policy, snapshot=snapshot, broker=broker,
+            )
+            _require_analyst(user_id, workspace_id)
+            return result
+    except ClarificationNeeded as exc:
+        return Investigation("clarification", str(exc), snapshot=snapshot)
+    except DatabaseError:
+        return Investigation("unavailable", "Policy evidence is temporarily unavailable.", snapshot=snapshot)
     if dataset is None:
         return Investigation("unavailable", "This workspace has no reporting dataset yet.")
-    snapshot = dataset.snapshot.astimezone(REPORT_TIME_ZONE)
     try:
         metric = resolve_metric(question, ranking, dataset)
         if metric is not None:

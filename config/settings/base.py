@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "apps.assistant",
     "apps.catalog",
     "apps.commerce",
+    "apps.knowledge",
     "apps.workspace",
 ]
 
