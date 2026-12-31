@@ -952,7 +952,7 @@ P12   Optional extensions after release
      individually. Record the measured problem each is meant to solve.
 12.4  [DONE]  Provide an analyst SQL page for read-only queries and tabular results.
      Use the existing restricted reporting gateway and active dataset snapshot.
-12.5  [ACTIVE]  Publish session-private analysis without a sign-in screen.
+12.5  [DONE]  Publish session-private analysis without a sign-in screen.
      Add an overview, searchable schema, SQL tabs and multi-step Ask evidence.
 Pass Each enabled extension has tests and a before/after measurement. Leave
      unused extensions DEFERRED. Preserve the two-service baseline by default.
@@ -1859,3 +1859,11 @@ remain disabled pending free-plan verification.
 The local build, Django check, restricted SQL examples and 44 focused tests
 passed, including the Chromium suite. A separate guest browser ran all seven
 suggestions and verified that a second session could not open a saved report.
+
+Railway deployed both services at ae59c3c. The final 13-test regression
+selection passed. Public Chromium checks confirmed the overview totals
+(2,729 orders, 2,310 completed, 990 distinct customers with orders), all
+seven suggested questions and the two late returns among four eligible
+for the electronics decline cohort. The three editor examples returned
+3, 5 and 15 rows. Verified draft restoration, session isolation, schema
+search and the 390 px layouts for Overview, Ask, Schema and SQL query.
