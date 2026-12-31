@@ -1,6 +1,6 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 10  |  2026-12-31  |  P04 database and query safety boundary
-Current milestone   P04 verified. P05 catalog and retrieval is next.
+Revision 11  |  2026-12-31  |  P05 catalog and retrieval
+Current milestone   P05 verified. P06 natural-language analysis is next.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
 
@@ -800,17 +800,17 @@ Pass Prove that prohibited requests fail before execution and that the
 
 P05   Teach the assistant the database
 --------------------------------------
-5.1  [TODO]  Build sync_catalog from database metadata and Django model information.
+5.1  [DONE]  Build sync_catalog from database metadata and Django model information.
      Record purpose, grain, fields, types, keys, business aliases, approved
      values, sensitivity and reporting names. Index only authorized context.
-5.2  [TODO]  Create a glossary for approved metrics and a reviewed set of question
+5.2  [DONE]  Create a glossary for approved metrics and a reviewed set of question
      and SQL examples. Add version IDs and effective dates. Exclude held-out
      evaluation cases. Embed descriptions and definitions, not sales rows.
-5.3  [TODO]  Combine PostgreSQL full-text search and pgvector similarity. Merge
+5.3  [DONE]  Combine PostgreSQL full-text search and pgvector similarity. Merge
      rankings by reciprocal rank fusion. Use NetworkX to find missing join
      tables. Store the actual key pairs and cardinality. Prefer approved
      business paths and ask for clarification when two meanings compete.
-5.4  [TODO]  Fingerprint the schema. Refresh changed entries, invalidate stale
+5.4  [DONE]  Fingerprint the schema. Refresh changed entries, invalidate stale
      examples and block outdated joins. Pin Cloudflare BGE Base at 768
      dimensions. Batch and resume indexing within the shared free budget.
      Support a labeled keyword-only fallback while embeddings are unavailable.
@@ -1305,3 +1305,62 @@ and browser flows remain part of the regression suite.
 PostgreSQL references: https://www.postgresql.org/docs/17/sql-createview.html
 https://www.postgresql.org/docs/17/rules-privileges.html
 https://www.postgresql.org/docs/17/sql-set-transaction.html
+
+D-007 | 2026-12-31 | P05 | Reviewed schema context and separate vector spaces
+Keep a shared catalog of reviewed schema metadata. Its content is identical
+across workspaces and contains no business rows. Require current workspace
+membership and ASK capability to retrieve it for an assistant question.
+Expose executable relation and key names for verified Phase 4 views. Show
+the supplier chain as metadata with verified scoped foreign keys. Additional
+executable reporting views follow the Phase 4 review and gateway coverage.
+
+P05 IMPLEMENTED CATALOG AND RETRIEVAL
+1. Run .\.venv\Scripts\python.exe manage.py migrate --settings=config.settings.migration.
+   catalog.0001 creates catalog state, entries, joins and vectors. It uses the
+   existing pgvector extension. The web login uses the migration role's DML
+   grants and reads selected PostgreSQL schema metadata.
+2. Run .\.venv\Scripts\python.exe manage.py sync_catalog to populate the
+   keyword index. Use --provider fake for deterministic offline embeddings.
+   Use --batch-size and --max-batches to bound an indexing run. Completed
+   batches commit independently and are reused after interruption or rerun.
+3. The internal apps/catalog/services.py search_catalog entry point validates
+   membership and the live schema fingerprint. Rerun sync_catalog after
+   relevant DDL. Changed entries refresh, removed foreign keys invalidate
+   joins, and SQL examples require current reporting relations and joins.
+
+The six reviewed entries cover order lines, refund allocations, suppliers,
+purchase orders, purchase order items and product variants. Each entry
+records purpose, grain, approved columns, authorized reporting names,
+aliases and type, nullability, key, sensitivity and choice metadata. Text
+search uses approved descriptions and versioned metric definitions. The
+reviewed SQL examples avoid held-out demonstration questions and are
+validated against the Phase 4 SQL policy. Net Sales reuses its existing
+metric definition and version.
+
+Retrieval combines PostgreSQL full-text search with a GIN expression index
+and pgvector cosine distance when compatible, current vectors are available.
+Reciprocal rank fusion combines the two ranked lists. NetworkX expands
+verified joins, favors executable routes and identifies equally preferred
+routes for clarification. Results carry a schema fingerprint and the
+hybrid or keyword-only mode, along with the embedding namespace when used.
+
+The local namespaces distinguish fake:catalog:v1 from Cloudflare
+@cf/baai/bge-base-en-v1.5, mean pooling, 768 dimensions. Pins are pgvector
+Python 0.5.1, PostgreSQL pgvector 0.8.2 and NetworkX 3.7. Live embedding
+indexing requires a successful shared free-budget reservation before every
+batch. P06 owns the live adapter and quota ledger. Phase 5 used local vectors
+and an in-process budget stub. Cloudflare model usage totaled zero.
+
+The local Tiny database applied catalog.0001 under the migration login.
+Sync through the web login stored six entries and four scoped joins. The
+fake index committed two entries, resumed for four and later reruns reused
+all six. Supplier purchase retrieval returned all four supplier relations.
+City net sales returned only order lines and refund allocations. Catalog
+tests cover membership, stale schema, unavailable projections, namespace
+separation, batch resumption, budget preflight and competing join paths.
+pytest -q passed 77 tests, including 13 catalog tests and the browser suite.
+
+References
+https://docs.djangoproject.com/en/5.2/ref/contrib/postgres/search/
+https://developers.cloudflare.com/workers-ai/models/bge-base-en-v1.5/
+https://github.com/pgvector/pgvector-python
