@@ -14,7 +14,7 @@ class NetSalesForm(forms.Form):
     category = forms.ChoiceField(required=False)
     city = forms.ChoiceField(required=False)
 
-    def __init__(self, *, dataset, data=None):
+    def __init__(self, *, dataset, data=None, initial=None):
         self.snapshot = dataset.snapshot.astimezone(REPORT_TIME_ZONE)
         scope = {"workspace_id": dataset.workspace_id, "placed_at__lte": dataset.snapshot}
         orders = Order.objects.filter(**scope)
@@ -28,9 +28,11 @@ class NetSalesForm(forms.Form):
             dataset_start = earliest.astimezone(REPORT_TIME_ZONE).date().replace(month=1, day=1)
             start_month = min(dataset_start, prior_month)
 
-        if data is None:
+        if initial:
+            start_month = min(start_month, initial["prior_month"])
+        elif data is None:
             data = {"prior_month": prior_month.isoformat(), "current_month": current_month.isoformat()}
-        super().__init__(data=data)
+        super().__init__(data=data, initial=initial)
         choices = list(period_options(start_month, snapshot_month))
         self.fields["prior_month"].choices = choices[:-1]
         self.fields["current_month"].choices = choices[1:]

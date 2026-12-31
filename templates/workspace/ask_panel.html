@@ -20,6 +20,7 @@
             hx-post="{% url 'workspace:ask' %}" hx-target="#ask-panel" hx-swap="outerHTML"
             hx-sync="#ask-panel:drop" hx-disabled-elt="find fieldset">
         {% csrf_token %}
+        <input type="hidden" name="context_token" value="{{ context_token }}">
         {{ ask_form.ranking.errors }}
         <fieldset class="form-stack">
           {% include "components/field.html" with field=ask_form.question %}
@@ -30,6 +31,10 @@
         </fieldset>
       </form>
     </section>
+    {% if context_status %}<p id="ask-context-status" class="notice" role="status" tabindex="-1">{{ context_status }}</p>{% endif %}
+    {% if sales_context %}
+      {% include "workspace/ask_context.html" %}
+    {% endif %}
     {% if answer %}
       <section class="surface report-result" aria-labelledby="ask-finding">
         <div class="report-heading">
@@ -46,6 +51,7 @@
                 hx-sync="#ask-panel:drop" hx-disabled-elt="find fieldset">
             {% csrf_token %}
             <input type="hidden" name="question" value="{{ ask_form.question.value }}">
+            <input type="hidden" name="context_token" value="{{ context_token }}">
             <fieldset class="form-actions">
               <legend class="sr-only">Choose a ranking</legend>
               {% for value, label in answer.choices %}
@@ -58,6 +64,8 @@
         {% if answer.rows %}
           {% include "workspace/ask_table.html" with table_label="Question results" %}
         {% endif %}
+        {% if sales_effects %}{% include "workspace/sales_explanation.html" %}{% endif %}
+        {% if answer.limitation %}<p class="report-meta" role="status">{{ answer.limitation }}</p>{% endif %}
         {% if answer.policy_search %}
           {% include "workspace/policy_search.html" with search=answer.policy_search %}
         {% endif %}

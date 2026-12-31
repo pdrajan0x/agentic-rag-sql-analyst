@@ -1,0 +1,26 @@
+<section class="surface" aria-labelledby="conversation-filters">
+  <h2 id="conversation-filters">Follow-up filters</h2>
+  <p class="report-meta">
+    {{ sales_context.request.prior_month|date:"F Y" }} to {{ sales_context.request.current_month|date:"F Y" }} ·
+    {{ sales_context.request.category|default:"All categories" }}
+  </p>
+  <p>Selected cities: {{ sales_context.cities|join:", "|default:"None" }}</p>
+  <details class="report-definition"{% if filter_form.errors %} open{% endif %}>
+    <summary>Edit or clear filters</summary>
+    <form class="form-stack" method="post" action="{% url 'workspace:ask' %}"
+          hx-post="{% url 'workspace:ask' %}" hx-target="#ask-panel" hx-swap="outerHTML"
+          hx-sync="#ask-panel:drop" hx-disabled-elt="find fieldset">
+      {% csrf_token %}
+      <input type="hidden" name="context_token" value="{{ context_token }}">
+      {% include "components/form_errors.html" with form=filter_form %}
+      <fieldset class="report-fields">
+        <legend class="sr-only">Sales filters for follow-ups</legend>
+        {% for field in filter_form %}{% include "components/field.html" %}{% endfor %}
+        <div class="form-actions">
+          <button type="submit" name="action" value="filters" class="btn btn-primary">Apply filters</button>
+          <button type="submit" name="action" value="clear" class="btn btn-secondary" formnovalidate>Clear context</button>
+        </div>
+      </fieldset>
+    </form>
+  </details>
+</section>

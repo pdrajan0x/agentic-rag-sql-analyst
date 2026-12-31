@@ -107,8 +107,9 @@ def order_catalog(monkeypatch):
 def test_one_correctable_read_then_evidence_derived_findings(dataset_workspace, order_catalog, monkeypatch):
     calls = []
 
-    def execute(*, workspace_id, query, parameters, allowed_relations, allow_join, snapshot):
+    def execute(*, workspace_id, query, parameters, allowed_relations, allow_join, snapshot, timeout_seconds):
         calls.append(query)
+        assert 0 < timeout_seconds <= 20
         assert workspace_id == dataset_workspace[2].pk and snapshot == SNAPSHOT
         assert allowed_relations == {"order_lines"} and not allow_join
         validate_query(query, parameters, allowed_relations=allowed_relations, allow_join=allow_join, snapshot=snapshot)

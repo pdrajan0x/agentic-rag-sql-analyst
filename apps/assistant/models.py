@@ -1,4 +1,19 @@
+from django.conf import settings
 from django.db import models
+
+
+class AskContext(models.Model):
+    session = models.ForeignKey("sessions.Session", on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    workspace = models.ForeignKey("accounts.Workspace", on_delete=models.CASCADE)
+    selection = models.CharField(max_length=32, blank=True)
+    revision = models.PositiveIntegerField(default=0)
+    state = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=("session", "selection", "workspace"), name="ask_context_session_selection",
+        )]
 
 
 class QuotaAccount(models.Model):

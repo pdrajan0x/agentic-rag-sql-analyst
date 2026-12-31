@@ -120,9 +120,11 @@ def _live_slots():
 
 
 class Broker:
-    def __init__(self, slots, *, deadline_seconds=DEADLINE_SECONDS):
+    def __init__(self, slots, *, deadline_seconds=DEADLINE_SECONDS, deadline=None):
         self.slots = slots
         self.deadline = monotonic() + deadline_seconds
+        if deadline is not None:
+            self.deadline = min(self.deadline, deadline)
         self.attempts: list[Attempt] = []
         self.generation_calls = 0
         self.groq_attempted = False
@@ -263,12 +265,12 @@ class Broker:
         return None
 
 
-def start_broker(*, synthetic):
+def start_broker(*, synthetic, deadline=None):
     if settings.AI_ENABLED:
-        return Broker(_live_slots())
+        return Broker(_live_slots(), deadline=deadline)
     if settings.AI_FAKE_ENABLED and synthetic:
-        return Broker((ProviderSlot(FakeProvider()),))
-    return Broker(())
+        return Broker((ProviderSlot(FakeProvider()),), deadline=deadline)
+    return Broker((), deadline=deadline)
 
 
 class CloudflareCatalogEmbedder:

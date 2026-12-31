@@ -1,6 +1,6 @@
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal, Protocol
@@ -14,6 +14,7 @@ from apps.analytics.gateway import (
     AnalyticsRepairable, AnalyticsTimeout, AnalyticsUnavailable, QueryResult, execute_exploratory_query,
 )
 from apps.analytics.metrics import NET_SALES, REPORT_TIME_ZONE, MetricDefinition, compare_city_net_sales, inr
+from apps.analytics.sales_explanation import SalesChange, count_stock_alerts, reconcile_sales
 from apps.analytics.sql_validation import ROW_LIMIT, CorrectableQuery, InvalidQuery
 from apps.catalog.services import QuestionContext, search_catalog
 from apps.catalog.sync import StaleCatalog
@@ -21,7 +22,9 @@ from apps.commerce.models import Dataset
 from apps.knowledge.evaluation import ReturnPolicyComparison, compare_approved_returns
 from apps.knowledge.retrieval import PolicySearchResult, search_documents
 
-from .metric_routing import ClarificationNeeded, MetricRequest, resolve_metric
+from .budget import InvestigationBudget, InvestigationLimit
+from .conversation import SalesContext
+from .metric_routing import ClarificationNeeded, MetricRequest, resolve_metric, resolve_sales_followup, wants_sales_explanation
 from .plans import PLAN_SCHEMA, InvalidPlan, NumericClaim, decode_plan
 from .policy_routing import PolicyQuestion, ReturnQuestion, resolve_policy
 from .providers import GenerationReply, GenerationRequest, Message, ProviderError, ProviderUnavailable
@@ -52,6 +55,10 @@ class Investigation:
     reset_at: datetime | None = None
     policy_search: PolicySearchResult | None = None
     return_comparison: ReturnPolicyComparison | None = None
+    sales_context: SalesContext | None = None
+    sales_change: SalesChange | None = None
+    stock_alerts: int | None = None
+    limitation: str | None = None
 
 
 def _require_analyst(user_id, workspace_id):
@@ -59,10 +66,10 @@ def _require_analyst(user_id, workspace_id):
     require_capability(membership, Capability.ASK)
 
 
-def _policy_answer(*, user_id, workspace_id, question, request, snapshot, broker):
+def _policy_answer(*, user_id, workspace_id, question, request, snapshot, broker, budget):
     scope = {"user_id": user_id, "workspace_id": workspace_id}
     if isinstance(request, ReturnQuestion):
-        comparison = compare_approved_returns(
+        comparison = budget.reviewed_query(compare_approved_returns,
             **scope, order_month=request.order_month, cities=request.cities or None, category_slug=request.category_slug,
         )
         return Investigation(
@@ -76,7 +83,7 @@ def _policy_answer(*, user_id, workspace_id, question, request, snapshot, broker
     except ProviderError:
         embedding = None
     namespace, vector = embedding or (None, None)
-    evidence = search_documents(**scope, question=question, namespace=namespace, vector=vector)
+    evidence = budget.read(search_documents, **scope, question=question, namespace=namespace, vector=vector)
     if evidence.citations:
         message = "Relevant policy passages"
     elif evidence.conflicts:
@@ -86,8 +93,8 @@ def _policy_answer(*, user_id, workspace_id, question, request, snapshot, broker
     return Investigation("answered", message, snapshot=snapshot, policy_search=evidence)
 
 
-def _metric_answer(dataset: Dataset, request: MetricRequest, snapshot: datetime) -> Investigation:
-    report = compare_city_net_sales(
+def _metric_answer(dataset: Dataset, request: MetricRequest, snapshot: datetime, budget, *, explain=False) -> Investigation:
+    report = budget.reviewed_query(compare_city_net_sales,
         workspace_id=dataset.workspace_id, prior_month=request.prior_month, current_month=request.current_month,
         snapshot=snapshot, category_slug=request.category, city=request.city,
     )
@@ -117,11 +124,26 @@ def _metric_answer(dataset: Dataset, request: MetricRequest, snapshot: datetime)
         "City", f"{report.prior_month:%b %Y} net sales (INR)", f"{report.current_month:%b %Y} net sales (INR)",
         "Change (INR)", "Change (%)",
     )
-    return Investigation(
+    displayed = rows[:ROW_LIMIT]
+    context = SalesContext(request, tuple(row.city for row in displayed), snapshot)
+    answer = Investigation(
         "answered", message, columns,
-        tuple((row.city, row.prior_net_sales, row.current_net_sales, row.change, row.change_percent) for row in rows[:ROW_LIMIT]),
-        truncated=len(rows) > ROW_LIMIT, snapshot=snapshot, metric=NET_SALES,
+        tuple((row.city, row.prior_net_sales, row.current_net_sales, row.change, row.change_percent) for row in displayed),
+        truncated=len(rows) > ROW_LIMIT, snapshot=snapshot, metric=NET_SALES, sales_context=context,
     )
+    if not explain or not displayed:
+        return answer
+    answer = replace(answer, sales_change=reconcile_sales(displayed))
+    try:
+        alerts = budget.reviewed_query(
+            count_stock_alerts, workspace_id=dataset.workspace_id, prior_month=request.prior_month,
+            current_month=request.current_month, snapshot=snapshot, category_slug=request.category, cities=context.cities,
+        )
+    except InvestigationLimit as limit:
+        return replace(answer, limitation=str(limit))
+    except DatabaseError:
+        return replace(answer, limitation="Inventory evidence is temporarily unavailable.")
+    return replace(answer, stock_alerts=alerts)
 
 
 _SYSTEM = (
@@ -170,9 +192,9 @@ def _checked_findings(result: QueryResult, claims: tuple[NumericClaim, ...]) -> 
     return tuple(dict.fromkeys(findings))
 
 
-def _explore(*, user_id, workspace_id, question, snapshot, broker):
+def _explore(*, user_id, workspace_id, question, snapshot, broker, budget):
     try:
-        context = search_catalog(user_id=user_id, workspace_id=workspace_id, question=question, executable_only=True)
+        context = budget.read(search_catalog, user_id=user_id, workspace_id=workspace_id, question=question, executable_only=True)
         _require_analyst(user_id, workspace_id)
         try:
             embedding = broker.embed_question(question)
@@ -180,7 +202,7 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker):
             embedding = None
         if embedding is not None:
             namespace, vector = embedding
-            context = search_catalog(
+            context = budget.read(search_catalog,
                 user_id=user_id, workspace_id=workspace_id, question=question, namespace=namespace, query_vector=vector,
                 executable_only=True,
             )
@@ -195,6 +217,7 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker):
     allow_join = any(join.executable for join in context.catalog.joins)
     diagnostic = None
     for attempt in range(2):
+        budget.remaining()
         _require_analyst(user_id, workspace_id)
         try:
             reply = broker.generate(_generation_request(question, snapshot, context, diagnostic))
@@ -214,6 +237,7 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker):
             result = execute_exploratory_query(
                 workspace_id=workspace_id, query=plan.sql, parameters=plan.parameters,
                 allowed_relations=allowed, allow_join=allow_join, snapshot=snapshot,
+                timeout_seconds=budget.begin_query(),
             )
         except (AnalyticsRepairable, CorrectableQuery):
             if attempt == 0:
@@ -235,35 +259,52 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker):
     return Investigation("rejected", "The query still needs correction. Try a simpler question.", snapshot=snapshot, retrieval_mode=mode)
 
 
-def investigate(*, user_id: int, workspace_id: int, question: str, broker: Broker, ranking: str = "") -> Investigation:
+def investigate(
+    *, user_id: int, workspace_id: int, question: str, broker: Broker, ranking: str = "",
+    previous: SalesContext | None = None, filters: MetricRequest | None = None, budget: InvestigationBudget | None = None,
+) -> Investigation:
+    budget = budget or InvestigationBudget()
     _require_analyst(user_id, workspace_id)
     if not isinstance(question, str) or not question.strip() or len(question) > MAX_QUESTION_LENGTH or "\x00" in question:
         return Investigation("rejected", f"Enter a question of up to {MAX_QUESTION_LENGTH} characters.")
     question = question.strip()
-    dataset = Dataset.objects.filter(workspace_id=workspace_id).first()
+    try:
+        result = _run_investigation(user_id, workspace_id, question, broker, ranking, previous, filters, budget)
+    except InvestigationLimit as limit:
+        result = Investigation("unavailable", str(limit))
+    _require_analyst(user_id, workspace_id)
+    return result
+
+
+def _run_investigation(user_id, workspace_id, question, broker, ranking, previous, filters, budget):
+    dataset = budget.read(Dataset.objects.filter(workspace_id=workspace_id).first)
     snapshot = dataset.snapshot.astimezone(REPORT_TIME_ZONE) if dataset else None
+    if previous and previous.snapshot != snapshot:
+        previous = None
     try:
-        policy = resolve_policy(question, dataset, snapshot.date() if snapshot else localdate(timezone=REPORT_TIME_ZONE))
-        if isinstance(policy, (PolicyQuestion, ReturnQuestion)):
-            result = _policy_answer(
-                user_id=user_id, workspace_id=workspace_id, question=question, request=policy, snapshot=snapshot, broker=broker,
+        if not filters:
+            policy = budget.read(
+                resolve_policy, question=question, dataset=dataset, previous=previous,
+                default_date=snapshot.date() if snapshot else localdate(timezone=REPORT_TIME_ZONE),
             )
-            _require_analyst(user_id, workspace_id)
-            return result
-    except ClarificationNeeded as exc:
-        return Investigation("clarification", str(exc), snapshot=snapshot)
-    except DatabaseError:
-        return Investigation("unavailable", "Policy evidence is temporarily unavailable.", snapshot=snapshot)
-    if dataset is None:
-        return Investigation("unavailable", "This workspace has no reporting dataset yet.")
-    try:
-        metric = resolve_metric(question, ranking, dataset)
+            if isinstance(policy, (PolicyQuestion, ReturnQuestion)):
+                return _policy_answer(
+                    user_id=user_id, workspace_id=workspace_id, question=question, request=policy,
+                    snapshot=snapshot, broker=broker, budget=budget,
+                )
+        if dataset is None:
+            return Investigation("unavailable", "This workspace has no reporting dataset yet.")
+        prior_request = previous.request if previous else None
+        explain = not filters and wants_sales_explanation(question, prior_request)
+        metric = filters
+        if not metric and not explain:
+            metric = budget.read(resolve_metric, question=question, ranking=ranking, dataset=dataset)
+        if not metric:
+            metric = budget.read(resolve_sales_followup, question=question, dataset=dataset, previous=prior_request, explain=explain)
         if metric is not None:
-            result = _metric_answer(dataset, metric, snapshot)
-            _require_analyst(user_id, workspace_id)
-            return result
+            return _metric_answer(dataset, metric, snapshot, budget, explain=explain)
     except ClarificationNeeded as exc:
         return Investigation("clarification", str(exc), snapshot=snapshot, choices=exc.choices)
     except DatabaseError:
-        return Investigation("unavailable", "The Net Sales report is temporarily unavailable.", snapshot=snapshot)
-    return _explore(user_id=user_id, workspace_id=workspace_id, question=question, snapshot=snapshot, broker=broker)
+        return Investigation("unavailable", "The requested evidence is temporarily unavailable.", snapshot=snapshot)
+    return _explore(user_id=user_id, workspace_id=workspace_id, question=question, snapshot=snapshot, broker=broker, budget=budget)

@@ -14,7 +14,8 @@ _RETURN_DURATION = re.compile(r"\b(?:how long|how many (?:calendar )?days|deadli
 _LATE = re.compile(r"\b(?:late|lateness|overdue|outside|past (?:the|their) (?:deadline|window))\b")
 _COUNT = re.compile(r"\b(?:how many|count|number of|which (?:approved )?return requests)\b")
 _COUNT_RETURNS = re.compile(r"\b(?:how many|count|number of) (?:approved )?returns?\b|\breturn requests?\b")
-_PRIOR_FILTERS = re.compile(r"\b(?:these|those|same|selected|previous) (?:cities|city|category)\b")
+_PRIOR_CITIES = re.compile(r"\b(?:these|those|same|selected|previous) (?:cities|city)\b")
+_PRIOR_CATEGORY = re.compile(r"\b(?:this|that|same|selected|previous) category\b")
 _ISO_DATE = re.compile(r"\b(?:19|20)\d{2}-\d{2}-\d{2}\b")
 _DAY_BEFORE_MONTH = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+$")
 _DAY_AFTER_MONTH = re.compile(r"[a-z]+\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+((?:19|20)\d{2})\b)?")
@@ -60,20 +61,26 @@ def _policy_date(question, default_date):
     return default_date
 
 
-def _return_question(question, dataset):
+def _return_question(question, dataset, previous):
     months = month_mentions(question)
     if dataset is None:
         raise ClarificationNeeded("This workspace needs a data snapshot to compare approved returns.")
-    if len(months) != 1 or _ISO_DATE.search(question):
-        raise ClarificationNeeded("Which order month should I use for the return comparison? Include the month and year.")
-    if _PRIOR_FILTERS.search(question):
+    inherit_cities = bool(_PRIOR_CITIES.search(question))
+    inherit_category = bool(_PRIOR_CATEGORY.search(question))
+    inherit = inherit_cities or inherit_category
+    if inherit and not previous:
         raise ClarificationNeeded("Name the cities and category to use for this return comparison.")
+    if len(months) > 1 or (not months and not inherit) or _ISO_DATE.search(question):
+        raise ClarificationNeeded("Which order month should I use for the return comparison? Include the month and year.")
     snapshot = dataset.snapshot.astimezone(REPORT_TIME_ZONE).date()
-    _, year, month = months[0]
-    if _DAY_BEFORE_MONTH.search(question[:months[0][0]]) or _DAY_AFTER_MONTH.match(question, months[0][0]):
-        raise ClarificationNeeded("Use a calendar month for the order filter, such as November 2025.")
-    year = year or snapshot.year - (month > snapshot.month)
-    order_month = date(year, month, 1)
+    if months:
+        start, year, month = months[0]
+        if _DAY_BEFORE_MONTH.search(question[:start]) or _DAY_AFTER_MONTH.match(question, start):
+            raise ClarificationNeeded("Use a calendar month for the order filter, such as November 2025.")
+        year = year or snapshot.year - (month > snapshot.month)
+        order_month = date(year, month, 1)
+    else:
+        order_month = previous.request.current_month
     if order_month > snapshot:
         raise ClarificationNeeded("Choose an order month through the dataset snapshot.")
 
@@ -92,10 +99,17 @@ def _return_question(question, dataset):
         raise ClarificationNeeded("Choose one checkout category, or leave the category filter open.")
     if not cities and re.search(r"\b(?:city of|city (?:named|called)|for the city)\b", question):
         raise ClarificationNeeded("Which workspace cities should I use?")
-    return ReturnQuestion(order_month, cities, next(iter(categories), None))
+    if inherit_cities and not cities and not re.search(r"\ball cities\b", question):
+        cities = previous.cities
+        if not cities:
+            raise ClarificationNeeded("The previous comparison selected no cities. Name the cities or choose all cities.")
+    category = next(iter(categories), None)
+    if inherit and not category and not re.search(r"\ball categories\b", question):
+        category = previous.request.category
+    return ReturnQuestion(order_month, cities, category)
 
 
-def resolve_policy(question, dataset, default_date):
+def resolve_policy(question, dataset, default_date, previous=None):
     text = question.casefold()
     returns = bool(_RETURN.search(text))
     duration = bool(_RETURN_DURATION.search(text))
@@ -103,7 +117,7 @@ def resolve_policy(question, dataset, default_date):
         (not duration and _COUNT.search(text) and (_COUNT_RETURNS.search(text) or _LATE.search(text)))
         or (_LATE.search(text) and re.search(r"\bapproved\b", text))
     ):
-        return _return_question(text, dataset)
+        return _return_question(text, dataset, previous)
     document_ids = {match[0].upper() for match in _DOCUMENT.finditer(question)}
     if len(document_ids) > 1:
         raise ClarificationNeeded("Which policy document should I look up?")

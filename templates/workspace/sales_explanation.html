@@ -1,0 +1,18 @@
+<section class="content-stack min-w-0" aria-labelledby="sales-components">
+  <h3 id="sales-components">Observed changes in net sales</h3>
+  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="sales-components">
+    <table class="data-table" aria-labelledby="sales-components">
+      <thead><tr><th scope="col">Component</th><th scope="col">Effect on net sales (INR)</th></tr></thead>
+      <tbody>
+        {% for label, amount in sales_effects %}
+          <tr><th scope="row">{{ label }}</th><td class="text-right">{{ amount }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if answer.stock_alerts != None %}
+    <h3>Inventory evidence</h3>
+    <p>{{ answer.stock_alerts }} active stock alert{{ answer.stock_alerts|pluralize }} in the report month matched a sold variant and warehouse city.</p>
+    {% if answer.stock_alerts %}<p>Stock constraints may have contributed. Their effect on sales remains unquantified.</p>{% endif %}
+  {% endif %}
+</section>

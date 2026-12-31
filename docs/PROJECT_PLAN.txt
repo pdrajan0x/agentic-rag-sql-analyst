@@ -1,6 +1,6 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 13  |  2026-12-31  |  P07 document retrieval and policy comparisons
-Current milestone   P07 verified. P08 follow-ups and investigations are next.
+Revision 14  |  2026-12-31  |  P08 follow-ups and bounded investigations
+Current milestone   P08 verified. P09 enterprise workspace is next.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
 
@@ -857,17 +857,17 @@ Pass RET-ELEC v2 returns one late request out of two. A newer policy cannot
 
 P08   Implement follow-ups and bounded investigations
 ----------------------------------------------------
-8.1  [TODO]  Save structured conversation state with metric, dates, filters, selected
+8.1  [DONE]  Save structured conversation state with metric, dates, filters, selected
      entity IDs and evidence. Recheck authorization on each turn. Display
      inherited filters and allow the user to edit or clear them.
-8.2  [TODO]  Implement planning, retrieval, query execution, comparison, verification
+8.2  [DONE]  Implement planning, retrieval, query execution, comparison, verification
      and synthesis as small Python functions with shared typed state. Use
      LangGraph only if branching or resumable steps justify the dependency.
-8.3  [TODO]  For "Why did net sales fall?", reconcile changes in gross sales,
+8.3  [DONE]  For "Why did net sales fall?", reconcile changes in gross sales,
      discounts and refunds. Check supporting inventory evidence separately.
      Label observations and hypotheses. Never assign a causal percentage
      without a defensible method. Show unexplained amounts explicitly.
-8.4  [TODO]  Start with at most four SQL executions, three generation attempts total
+8.4  [DONE]  Start with at most four SQL executions, three generation attempts total
      including fallback and repairs, and a 20-second overall deadline.
      Apply the 02A provider budgets to every attempt, including embeddings.
      Return verified partial findings with a limitation when a budget is met.
@@ -1517,4 +1517,59 @@ no approved rules. Acceptance approvals ran in the disposable test database.
 P07 references
 https://docs.djangoproject.com/en/5.2/ref/contrib/postgres/search/
 https://developers.cloudflare.com/workers-ai/models/bge-base-en-v1.5/
+https://base-ui.com/react/components/field
+
+D-010 | 2026-12-31 | P08 | Session-scoped follow-ups and reviewed reconciliation
+Keep the latest structured Ask context for the authenticated session and
+active workspace selection. The stored state includes the metric version,
+snapshot, comparison months, category, requested city, and ranked cities
+by shipping-city key. Policy context keeps passage identifiers, revisions
+and hashes. Deleting or purging the session record removes its context.
+A workspace switch clears the old selection. Form tokens and revision checks protect newer context
+from a stale tab or an overlapping response. Each turn checks current
+workspace membership and the Ask capability.
+
+P08 FOLLOW-UP WORKFLOW
+1. Apply assistant.0002 using the migration settings. Ask which cities had
+   the biggest net-sales decline in November 2025 versus October 2025.
+2. Ask 'Electronics only' to keep the periods and recompute the ranking.
+   Follow-up filters show the periods, category and cities. Edit the period,
+   category or city and apply to recompute, or clear the context. Base UI
+   Field was the reference selected by the project-local pick-ui-library.
+   The implementation uses native Django fields and HTMX enhancement.
+3. Ask 'Using those cities and the same category, how many approved returns
+   were late?' The return comparison uses the report month, ranked cities,
+   and checkout category. An explicit month or category takes precedence.
+   As in Phase 7, the return rule must have an explicit admin approval.
+4. Ask 'Why did net sales fall?' to reconcile gross sales, discounts,
+   successful refunds and the unexplained accounting difference for the
+   displayed cities. Use a separate workspace-scoped stock-alert check for
+   sold variants in the matching warehouse cities. An alert can support a
+   stock-constraint hypothesis. Its sales impact remains unquantified.
+
+The typed workflow plans, retrieves, executes, and verifies each stage in
+process. The investigation allows four analytics queries and 20 seconds for
+its stages. Database scope, catalog and quota bookkeeping stay outside the
+analytics query count. Reviewed statements use the remaining time and a
+three-second statement ceiling. The restricted SQL gateway also uses the
+remaining time. Provider attempts retain the tighter 15-second budget,
+maximum three generation attempts, shared free quotas and one SQL repair.
+A timed-out inventory check keeps the verified sales reconciliation and
+shows a limitation. The workflows make no live calls in offline tests.
+
+P08 ACCEPTANCE
+The expanded seed scenario ranked Delhi, Chennai and Bengaluru across all
+categories. Electronics reranked to Bengaluru, Pune and Mumbai for the
+same months. The follow-up counted two late of four eligible under RET-ELEC
+v2. Mumbai's electronics decline reconciled to INR 2,000 less gross sales
+and INR 800 more successful refunds, with no accounting difference.
+
+The full pytest suite passed 149 tests in 168.17s, including nine Chromium
+workflows. A final 31-test rerun passed in 75.98s after the shared provider
+deadline and explanatory table changes. Verified filter editing, clearing,
+workspace changes, stale forms, revoked access, inventory scope and a
+forced timeout without retry. Chromium checked the follow-up at 1440, 768,
+390 and 195 CSS px. The migration, system and dependency checks, static
+build and collection, and Tiny seed verification succeeded locally.
+
 https://base-ui.com/react/components/field

@@ -23,6 +23,15 @@ _DROP = re.compile(r"\b(?:declin\w*|drop\w*|decreas\w*|fall\w*|fell|negative|los
 _GROWTH = re.compile(r"\b(?:increas\w*|grew|growth|rose|improv\w*|gain\w*)\b")
 _BEST = re.compile(r"\b(?:best|worst|perform\w*)\b")
 _DIFFERENT_METRIC = re.compile(r"\b(?:gross|profit\w*|margin\w*|units?|quantit\w*|count|average|volume)\b|how many")
+_EXPLAIN = re.compile(r"\b(?:why|what drove|what caused|explain|break down)\b")
+_FILTER_FOLLOWUP = re.compile(r"^(?:and\b|what about\b|how about\b|(?:now\s+)?(?:filter|restrict|limit|apply|use|show)\b)|\bonly\b")
+_ALL_CATEGORIES = re.compile(r"\b(?:all categories|(?:remove|clear) (?:the )?category(?: filter)?)\b")
+_ALL_CITIES = re.compile(r"\b(?:all cities|(?:remove|clear) (?:the )?city(?: filter)?)\b")
+_FOLLOWUP_WORDS = frozenset((
+    "a all and apply about by categories category cities city clear compare comparison current filter for from how in it just "
+    "keep last limit month months now only periods please preserve preserving ranking recompute remove restrict results "
+    "same show the these this to use versus vs what with"
+).split())
 
 
 class ClarificationNeeded(ValueError):
@@ -40,9 +49,13 @@ class MetricRequest:
     city: str | None
 
 
-def _match_name(question, name):
+def _name_pattern(name):
     terms = re.findall(r"\w+", name.casefold())
-    return bool(terms and re.search(r"(?<!\w)" + r"[\s-]+".join(map(re.escape, terms)) + r"(?!\w)", question))
+    return r"(?<!\w)" + r"[\s-]+".join(map(re.escape, terms)) + r"(?!\w)" if terms else r"(?!)"
+
+
+def _match_name(question, name):
+    return bool(re.search(_name_pattern(name), question))
 
 
 def month_mentions(question):
@@ -85,16 +98,31 @@ def _months(question, dataset):
     return prior, current
 
 
-def _filters(question, dataset):
+def _matching_filters(question, dataset):
     scoped_orders = Order.objects.filter(workspace_id=dataset.workspace_id, placed_at__lte=dataset.snapshot)
     cities = {
         city for city in scoped_orders.order_by().values_list("shipping_city", flat=True).distinct() if _match_name(question, city)
     }
-    categories = {
-        slug for slug, name in OrderItem.objects.filter(workspace_id=dataset.workspace_id, order__in=scoped_orders)
+    category_rows = (
+        OrderItem.objects.filter(workspace_id=dataset.workspace_id, order__in=scoped_orders)
         .order_by().values_list("category_slug", "category_name").distinct()
-        if _match_name(question, slug) or _match_name(question, name)
-    }
+    )
+    categories, aliases = set(), set(cities)
+    for slug, name in category_rows:
+        if _match_name(question, slug) or _match_name(question, name):
+            categories.add(slug)
+            aliases.update((slug, name))
+    return categories, cities, aliases
+
+
+def _filters(question, dataset, *, filter_only=False):
+    categories, cities, aliases = _matching_filters(question, dataset)
+    if filter_only:
+        remaining = _MONTH_PATTERN.sub(" ", _ISO_MONTH.sub(" ", question))
+        for alias in sorted(aliases, key=len, reverse=True):
+            remaining = re.sub(_name_pattern(alias), " ", remaining)
+        if set(re.findall(r"\w+", remaining)) - _FOLLOWUP_WORDS:
+            return None
     if len(cities) > 1 or len(categories) > 1:
         raise ClarificationNeeded("Choose one city and one category, or leave either filter open.")
     if not cities and re.search(r"\b(?:city of|city (?:named|called)|for (?:the )?city)\b", question):
@@ -102,6 +130,35 @@ def _filters(question, dataset):
     if not categories and re.search(r"\bcategory (?:named|called|is)\b|\b(?:for|only) the .+ category\b", question):
         raise ClarificationNeeded("Which checkout category in this workspace should I use?")
     return next(iter(categories), None), next(iter(cities), None)
+
+
+def wants_sales_explanation(question, previous):
+    text = question.casefold()
+    return bool(_EXPLAIN.search(text) and not _DIFFERENT_METRIC.search(text) and (_SALES.search(text) or (previous and _DROP.search(text))))
+
+
+def resolve_sales_followup(question, dataset, previous, *, explain=False):
+    text = question.casefold()
+    reset_category = bool(_ALL_CATEGORIES.search(text))
+    reset_city = bool(_ALL_CITIES.search(text))
+    has_dates = bool(month_mentions(text) or _PARTIAL_PERIOD.search(text) or re.search(r"\b(?:last|this|current) month\b", text))
+    is_filter = bool((_FILTER_FOLLOWUP.search(text) or (previous and len(text.split()) <= 4)) and not _DIFFERENT_METRIC.search(text))
+    if not (explain or is_filter or reset_category or reset_city):
+        return None
+    scope = _filters(text, dataset, filter_only=not explain)
+    if scope is None:
+        return None
+    category, city = scope
+    if not (explain or category or city or reset_category or reset_city):
+        return None
+    if not previous and not explain:
+        raise ClarificationNeeded("Start with a city net-sales comparison before applying follow-up filters.")
+    prior, current = _months(text, dataset) if has_dates or not previous else (previous.prior_month, previous.current_month)
+    if not reset_category and not category and previous:
+        category = previous.category
+    if not reset_city and not city and previous:
+        city = previous.city
+    return MetricRequest(prior, current, previous.rank if previous else "comparison", category, city)
 
 
 def resolve_metric(question: str, ranking: str, dataset: Dataset) -> MetricRequest | None:

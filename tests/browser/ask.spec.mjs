@@ -81,6 +81,38 @@ test("policy evidence and approval produce a historical return comparison", asyn
   await page.screenshot({ path: "test-results/policy-comparison-390.png", fullPage: true });
 });
 
+test("sales follow-up filters can be edited and cleared from the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 860 });
+  await openAsk(page);
+  const prompt = page.getByLabel("Question", { exact: true });
+  const run = page.getByRole("button", { name: "Run question" });
+  await prompt.fill(question);
+  await run.press("Enter");
+  await expect(page.getByText("Selected cities: Mumbai")).toBeVisible();
+  await prompt.fill("Electronics only");
+  await run.press("Enter");
+  await expect(page.getByText("October 2025 to November 2025 · electronics")).toBeVisible();
+  await prompt.fill("Why did net sales fall?");
+  await run.press("Enter");
+  const components = page.getByRole("table", { name: "Observed changes in net sales" });
+  await expect(components.getByRole("row", { name: /Net sales change.*2,800/ })).toBeVisible();
+  await expect(components.getByRole("row", { name: /Unexplained accounting difference.*0/ })).toBeVisible();
+  for (const width of [1440, 768, 390, 195]) {
+    await page.setViewportSize({ width, height: 860 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await page.setViewportSize({ width: 390, height: 860 });
+  await page.screenshot({ path: "test-results/sales-followup-390.png", fullPage: true });
+  await page.getByText("Edit or clear filters").press("Enter");
+  await page.getByLabel(/^City/).selectOption("Mumbai");
+  await page.getByRole("button", { name: "Apply filters" }).press("Enter");
+  await expect(page.getByRole("heading", { name: /Mumbai.*2,800/ })).toBeFocused();
+  await page.getByText("Edit or clear filters").press("Enter");
+  await page.getByRole("button", { name: "Clear context" }).press("Enter");
+  await expect(page.getByText("Conversation filters cleared.")).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Follow-up filters" })).toHaveCount(0);
+});
+
 test.describe("Ask without scripting", () => {
   test.use({ javaScriptEnabled: false });
 

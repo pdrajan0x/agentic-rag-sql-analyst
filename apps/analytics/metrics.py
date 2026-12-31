@@ -38,6 +38,12 @@ class CityNetSalesRow:
     current_net_sales: Decimal
     prior_line_count: int
     current_line_count: int
+    prior_gross: Decimal
+    current_gross: Decimal
+    prior_discounts: Decimal
+    current_discounts: Decimal
+    prior_refunds: Decimal
+    current_refunds: Decimal
 
     @property
     def change(self) -> Decimal:
@@ -84,7 +90,8 @@ lines AS MATERIALIZED (
         item.id,
         sale.shipping_city AS city,
         sale.placed_at >= report.current_start AS is_current,
-        (item.quantity * item.unit_price) - item.line_discount AS amount_after_discount
+        item.quantity * item.unit_price AS gross,
+        item.line_discount AS discounts
     FROM report
     JOIN orders AS sale ON sale.workspace_id = report.workspace_id
     JOIN order_items AS item ON item.order_id = sale.id AND item.workspace_id = report.workspace_id
@@ -106,7 +113,9 @@ line_refunds AS (
     GROUP BY refund.order_item_id
 ),
 net_lines AS (
-    SELECT lines.city, lines.is_current, lines.amount_after_discount - COALESCE(line_refunds.amount, 0) AS net
+    SELECT lines.city, lines.is_current, lines.gross, lines.discounts,
+        COALESCE(line_refunds.amount, 0) AS refunds,
+        lines.gross - lines.discounts - COALESCE(line_refunds.amount, 0) AS net
     FROM lines
     LEFT JOIN line_refunds ON line_refunds.order_item_id = lines.id
 )
@@ -115,7 +124,13 @@ SELECT
     COALESCE(SUM(net) FILTER (WHERE NOT is_current), 0) AS prior_net_sales,
     COALESCE(SUM(net) FILTER (WHERE is_current), 0) AS current_net_sales,
     COUNT(*) FILTER (WHERE NOT is_current) AS prior_line_count,
-    COUNT(*) FILTER (WHERE is_current) AS current_line_count
+    COUNT(*) FILTER (WHERE is_current) AS current_line_count,
+    COALESCE(SUM(gross) FILTER (WHERE NOT is_current), 0) AS prior_gross,
+    COALESCE(SUM(gross) FILTER (WHERE is_current), 0) AS current_gross,
+    COALESCE(SUM(discounts) FILTER (WHERE NOT is_current), 0) AS prior_discounts,
+    COALESCE(SUM(discounts) FILTER (WHERE is_current), 0) AS current_discounts,
+    COALESCE(SUM(refunds) FILTER (WHERE NOT is_current), 0) AS prior_refunds,
+    COALESCE(SUM(refunds) FILTER (WHERE is_current), 0) AS current_refunds
 FROM net_lines
 GROUP BY city
 ORDER BY city

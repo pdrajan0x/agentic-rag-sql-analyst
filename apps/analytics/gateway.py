@@ -3,6 +3,7 @@ import logging
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from math import floor
 from time import monotonic
 
 import psycopg
@@ -37,6 +38,7 @@ class QueryResult:
 def execute_exploratory_query(
     *, workspace_id: int, query: str, parameters: Mapping[str, object],
     allowed_relations: Collection[str] | None = None, allow_join: bool = True, snapshot: datetime | None = None,
+    timeout_seconds: float | None = None,
 ) -> QueryResult:
     """Run a validated query for a workspace already authorized by the caller."""
     started = monotonic()
@@ -52,14 +54,25 @@ def execute_exploratory_query(
         dsn = settings.ANALYTICS_DATABASE_URLS.get(str(workspace_id))
         if not dsn:
             raise AnalyticsUnavailable("Analytics is unavailable for this workspace.")
-        with psycopg.connect(dsn, connect_timeout=3) as connection, connection.cursor() as cursor:
+        if timeout_seconds is not None and timeout_seconds < 2:
+            raise AnalyticsTimeout("There is not enough time to open the analytics connection.")
+        connect_timeout = min(3, floor(timeout_seconds)) if timeout_seconds is not None else 3
+        with psycopg.connect(dsn, connect_timeout=connect_timeout) as connection, connection.cursor() as cursor:
             cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            cursor.execute("SET LOCAL statement_timeout = '3s'")
+            remaining = min(3, timeout_seconds - (monotonic() - started)) if timeout_seconds is not None else 3
+            if remaining <= 0:
+                raise AnalyticsTimeout("The analytics query exceeded its time budget.")
+            cursor.execute("SELECT set_config('statement_timeout', %s, true)", (str(max(1, int(remaining * 1000))),))
             cursor.execute("SET LOCAL search_path = pg_catalog")
             cursor.execute("SELECT workspace_id FROM reporting.workspace_scope")
             if cursor.fetchall() != [(workspace_id,)]:
                 raise AnalyticsUnavailable("The analytics connection does not match the workspace.")
             try:
+                if timeout_seconds is not None:
+                    remaining = min(3, timeout_seconds - (monotonic() - started))
+                    if remaining <= 0:
+                        raise AnalyticsTimeout("The analytics query exceeded its time budget.")
+                    cursor.execute("SELECT set_config('statement_timeout', %s, true)", (str(max(1, int(remaining * 1000))),))
                 cursor.execute(statement, bound)
             except (psycopg.errors.SyntaxError, psycopg.errors.UndefinedColumn, psycopg.errors.GroupingError):
                 outcome = "needs_correction"

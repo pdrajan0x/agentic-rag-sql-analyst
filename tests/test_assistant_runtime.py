@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 from hashlib import sha256
+from time import monotonic
 
 import pytest
 from django.utils import timezone
@@ -122,5 +123,9 @@ def test_fake_mode_is_limited_to_synthetic_workspaces(settings):
     settings.AI_ENABLED = False
     settings.AI_FAKE_ENABLED = True
     assert start_broker(synthetic=True).slots[0].client.provider == "fake"
+    expired = start_broker(synthetic=True, deadline=monotonic())
+    with pytest.raises(BrokerUnavailable):
+        expired.generate(REQUEST)
+    assert expired.generation_calls == 0
     with pytest.raises(BrokerUnavailable):
         start_broker(synthetic=False).generate(REQUEST)
