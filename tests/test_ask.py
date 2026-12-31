@@ -94,6 +94,7 @@ def test_answer_source_distinguishes_generation_search_and_fallback():
     ("quota", "Free AI quota reached"),
     ("quota unavailable", "AI quota check unavailable"),
     ("rate limited", "AI rate limit reached"),
+    ("timed out", "AI request timed out"),
     ("circuit", "AI provider temporarily paused"),
     ("unavailable", "AI provider unavailable"),
 ])

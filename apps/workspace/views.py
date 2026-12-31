@@ -67,6 +67,7 @@ AI_FAILURE_LABELS = {
     "quota": "Free AI quota reached",
     "quota unavailable": "AI quota check unavailable",
     "rate limited": "AI rate limit reached",
+    "timed out": "AI request timed out",
     "circuit": "AI provider temporarily paused",
     "embedding unavailable": "AI search unavailable",
 }

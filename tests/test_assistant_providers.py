@@ -1,7 +1,7 @@
 import io
 import json
 from email.message import Message as HttpHeaders
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -96,6 +96,8 @@ def test_malformed_or_refused_output_preserves_only_accounting(payload, error_ty
     (400, {"error": {"code": "json_validate_failed"}}, {}, providers.ProviderOutputError),
     (400, {"error": {"code": "content_policy_violation"}}, {}, providers.ProviderRejected),
     (503, {}, {}, providers.ProviderUnavailable),
+    (408, {}, {}, providers.ProviderTimeout),
+    (504, {}, {}, providers.ProviderTimeout),
     (302, {}, {}, providers.ProviderUnavailable),
 ])
 def test_http_status_classification_is_redacted(monkeypatch, status, payload, headers, error_type):
@@ -118,6 +120,19 @@ def test_http_status_classification_is_redacted(monkeypatch, status, payload, he
     assert "raw-private-detail" not in str(error.value)
     if status == 429:
         assert error.value.retry_after == 12
+
+
+@pytest.mark.parametrize("failure", [TimeoutError("private"), URLError(TimeoutError("private"))])
+def test_cloudflare_transport_timeout_is_distinct_and_redacted(monkeypatch, failure):
+    class StubOpener:
+        def open(self, request, *, timeout):
+            raise failure
+
+    monkeypatch.setattr(providers, "build_opener", lambda handler: StubOpener())
+    client = providers.CloudflareProvider(ACCOUNT, "test-token", free_verified=True)
+    with pytest.raises(providers.ProviderTimeout) as error:
+        client.generate(REQUEST, timeout=3)
+    assert "private" not in str(error.value)
 
 
 def test_cloudflare_embeddings_use_pinned_model_and_validate_shape():

@@ -37,7 +37,7 @@ TRACE_MODELS = {
 }
 TRACE_OUTCOMES = {
     "completed", "unavailable", "quota", "quota unavailable", "circuit", "rate limited",
-    "invalid response", "rejected", "embedding unavailable",
+    "invalid response", "rejected", "embedding unavailable", "timed out",
 }
 FAILURE_CATEGORIES = {
     "invalid_question", "read_only", "no_dataset", "catalog_unavailable", "evidence_unavailable", "provider_unavailable",

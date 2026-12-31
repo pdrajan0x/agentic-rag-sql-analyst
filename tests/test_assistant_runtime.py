@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.assistant.models import QuotaAccount, QuotaReservation
 from apps.assistant.providers import (
     CLOUDFLARE_GENERATION_MODEL, CloudflareProvider, EmbeddingReply,
-    GenerationReply, GenerationRequest, GroqProvider, Message, ProviderRateLimited, ProviderUnavailable,
+    GenerationReply, GenerationRequest, GroqProvider, Message, ProviderRateLimited, ProviderTimeout, ProviderUnavailable,
 )
 from apps.assistant.quota import QuotaLimits
 from apps.assistant.runtime import (
@@ -21,6 +21,31 @@ from apps.catalog.embeddings import CLOUDFLARE_MODEL, EMBEDDING_DIMENSIONS
 
 
 REQUEST = GenerationRequest((Message("user", "Count completed lines."),), {"type": "object"})
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("budget, expected", [(15, 10), (3, 3)])
+def test_cloudflare_generation_timeout_respects_deadline_and_keeps_reservation(budget, expected, monkeypatch):
+    monkeypatch.setattr("apps.assistant.runtime.monotonic", lambda: 100.0)
+    timeouts = []
+
+    def slow(*args, timeout, **kwargs):
+        timeouts.append(timeout)
+        raise ProviderTimeout()
+
+    account = "d" * 32
+    client = CloudflareProvider(account, "dummy", free_verified=True, transport=slow)
+    slot = ProviderSlot(client, VerifiedAccount(account))
+    broker = Broker((slot,), deadline=100 + budget)
+    with pytest.raises(BrokerUnavailable):
+        broker.generate(REQUEST)
+    assert timeouts == [expected]
+    assert broker.attempts[0].outcome == "timed out"
+    assert QuotaReservation.objects.get().settled_at is None
+    paused = Broker((slot,))
+    with pytest.raises(BrokerUnavailable):
+        paused.generate(REQUEST)
+    assert paused.attempts[0].outcome == "circuit" and paused.generation_calls == 0
 
 
 @pytest.mark.django_db(transaction=True)

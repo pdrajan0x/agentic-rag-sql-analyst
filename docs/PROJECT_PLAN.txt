@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 27  |  2026-12-31  |  Order counts by city and calendar year
+Revision 28  |  2026-12-31  |  Cloudflare generation timeout diagnosis
 Current milestone   Public workspace deployed on Railway with live Cloudflare
                     generation verified. Hosted CI enabled on pushes and PRs.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -1952,3 +1952,24 @@ sort by descending volume within each year. Keep the two-column result
 when only the city breakdown is requested. The 31 focused tests passed,
 including local midnight on New Year's Day, snapshot exclusion, reversed
 grouping terms, the single reporting query and zero provider attempts.
+
+At c76fb97 both services deployed and GitHub run 52978895285 passed.
+The production answer for 2025 totaled 2,729 orders across five cities.
+Chromium measured 34.02 ms of server analysis and one PostgreSQL step.
+
+D-022 | 2026-12-31 | P06 | Cloudflare generation timeout
+The account had zero subscriptions. Workers AI analytics recorded 177.08
+neurons before diagnosis and error 5026 at 14:05:02 UTC, matching the
+user's screenshot. No tokens or neurons were reported for that request.
+A second live order-line count reproduced provider unavailability at
+5.17 seconds of planning. The corresponding inference time was 4.77 s
+with error 5026. The public error list identifies 3036 for quota exhaustion
+and does not define 5026. Timing suggests the client timeout.
+
+Allow ten seconds per Cloudflare generation, bounded by the remaining
+15-second provider budget. Keep the five-second embedding and fallback
+limits. Recognize direct and wrapped socket timeouts and HTTP 408/504.
+Keep the usage reservation and provider pause on timeout. Reuse the Ask
+status text and sanitized trace to distinguish timeout from unavailability.
+https://developers.cloudflare.com/workers-ai/platform/errors/
+https://developers.cloudflare.com/workers-ai/platform/pricing/

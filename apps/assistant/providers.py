@@ -62,6 +62,10 @@ class ProviderUnavailable(ProviderError):
     pass
 
 
+class ProviderTimeout(ProviderUnavailable):
+    message = "The model request timed out."
+
+
 class ProviderRateLimited(ProviderUnavailable):
     message = "The model provider is rate limited."
 
@@ -107,6 +111,8 @@ def _retry_delay(header: str) -> int | None:
 
 
 def _provider_http_error(error: HTTPError) -> ProviderError:
+    if error.code in {408, 504}:
+        return ProviderTimeout()
     if error.code == 429:
         wait = _retry_delay(error.headers.get("Retry-After", "") if error.headers else "")
         if wait is None and _error_code(error) == 3036:
@@ -150,7 +156,9 @@ def _post_json(url, *, api_key, body, timeout, max_response_bytes):
     except HTTPError as error:
         with error:
             raise _provider_http_error(error) from None
-    except (URLError, OSError, HTTPException):
+    except (URLError, OSError, HTTPException) as error:
+        if isinstance(error, TimeoutError) or isinstance(getattr(error, "reason", None), TimeoutError):
+            raise ProviderTimeout() from None
         raise ProviderUnavailable() from None
     if len(raw) > max_response_bytes:
         raise ProviderOutputError()

@@ -19,13 +19,14 @@ from apps.catalog.sync import embedding_input
 
 from .providers import (
     CloudflareProvider, FakeProvider, GroqProvider, ProviderError, ProviderOutputError,
-    ProviderRateLimited, ProviderUnavailable,
+    ProviderRateLimited, ProviderTimeout, ProviderUnavailable,
 )
 from .quota import DEFAULT_LIMITS, QuotaDenied, QuotaLimits, QuotaUnavailable, open_circuit, quota_status, reconcile, reserve
 
 MAX_GENERATION_ATTEMPTS = 3
 DEADLINE_SECONDS = 15
 PROVIDER_TIMEOUT_SECONDS = 5
+CLOUDFLARE_GENERATION_TIMEOUT_SECONDS = 10
 ATTESTATION_DAYS = 7
 ATTESTATION_MAX_BYTES = 8192
 ACCOUNT_ID = re.compile(r"[a-zA-Z0-9_-]{8,128}\Z")
@@ -153,8 +154,8 @@ class Broker:
         self.blocked = set()
         self.resets = []
 
-    def _timeout(self):
-        return min(PROVIDER_TIMEOUT_SECONDS, self.deadline - monotonic())
+    def _timeout(self, limit=PROVIDER_TIMEOUT_SECONDS):
+        return min(limit, self.deadline - monotonic())
 
     def _reservation(self, slot, model, input_tokens, output_tokens=0):
         return reserve(
@@ -187,8 +188,7 @@ class Broker:
         for slot in self.slots:
             client = slot.client
             provider, model = client.provider, client.model
-            timeout = self._timeout()
-            if timeout <= 0 or self.generation_calls >= MAX_GENERATION_ATTEMPTS:
+            if self._timeout() <= 0 or self.generation_calls >= MAX_GENERATION_ATTEMPTS:
                 break
             if provider in self.blocked or (provider == "groq" and self.groq_attempted):
                 continue
@@ -209,7 +209,9 @@ class Broker:
                 except (DatabaseError, QuotaUnavailable):
                     self.attempts.append(Attempt(provider, model, "quota unavailable"))
                     raise BrokerUnavailable() from None
-            timeout = self._timeout()
+            timeout = self._timeout(
+                CLOUDFLARE_GENERATION_TIMEOUT_SECONDS if provider == "cloudflare" else PROVIDER_TIMEOUT_SECONDS
+            )
             if timeout <= 0:
                 break
             self.generation_calls += 1
@@ -220,9 +222,10 @@ class Broker:
             except ProviderRateLimited as error:
                 self._pause(slot, error.retry_after if error.retry_after is not None else 60)
                 self.attempts.append(Attempt(provider, model, "rate limited"))
-            except ProviderUnavailable:
+            except ProviderUnavailable as error:
                 self._pause(slot, 30)
-                self.attempts.append(Attempt(provider, model, "unavailable"))
+                outcome = "timed out" if isinstance(error, ProviderTimeout) else "unavailable"
+                self.attempts.append(Attempt(provider, model, outcome))
             except ProviderError as error:
                 self._reconcile(reservation, error)
                 outcome = "invalid response" if isinstance(error, ProviderOutputError) else "rejected"
