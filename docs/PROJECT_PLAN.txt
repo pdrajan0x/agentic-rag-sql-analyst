@@ -10,6 +10,17 @@ requires verification evidence. Each phase begins after the preceding
 acceptance check. Update this plan and HANDOVER.txt at every milestone.
 The original guide remains the baseline. Decisions below track changes.
 
+README verification | 2026-12-31 | Published code baseline 2b2236b
+README.md covers the demo, local setup, execution limits, evaluation
+and deployment. Six Chromium captures in docs/screenshots use Demo seed
+42. An isolated PostgreSQL 17 instance passed the Tiny setup and Demo
+verification. The category SQL returned INR 17,200 and INR 5,951,350
+for Electronics respectively. Offline smoke passed 13/13. The full suite
+passed 160/200. In the 320-run comparison, fake vector-only retrieval
+found 20/80 required tables with the current catalog. Every multi-table
+case asked for clarification in all four modes. Earlier measurements
+below describe the catalog versions in use when they were recorded.
+
 IMPLEMENTATION AND SETUP
 Repository root   C:\Users\Pd\Desktop\agentic-rag-sql-analyst
 Branch             main, initialized against a remote with no advertised refs
