@@ -36,7 +36,7 @@ from .policy_routing import PolicyQuestion, ReturnQuestion, resolve_policy
 from .providers import (
     GenerationReply, GenerationRequest, ProviderError, ProviderOutputError, ProviderUnavailable,
 )
-from .sql_generation import SqlTask, checked_sql, city_task, generation_request, resolve_sql_task
+from .sql_generation import SqlTask, checked_sql, city_task, generation_request, resolve_sql_task, reviewed_fallback
 
 MAX_QUESTION_LENGTH = 500
 _GREETING = re.compile(r"(?:hi|hello|hey|good (?:morning|afternoon|evening))[.!?]*", re.IGNORECASE)
@@ -97,6 +97,7 @@ class Investigation:
     query_duration_ms: int | None = None
     source_note: str | None = None
     generated_sql: str | None = None
+    reviewed_sql: str | None = None
     query_parameters: str | None = None
     prior_outputs: tuple = ()
 
@@ -294,6 +295,7 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget, catal
     allow_join = allow_join and len(allowed) > 1
     diagnostic = None
     for attempt in range(2):
+        fallback = False
         budget.remaining()
         _require_analyst(user_id, workspace_id)
         try:
@@ -311,21 +313,30 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget, catal
         except InvalidQuery:
             return Investigation("rejected", "The query falls outside the approved reporting policy.", failure_category="sql_rejected", **evidence)
         except ProviderUnavailable as exc:
-            message = "Free AI is temporarily unavailable. Use a reviewed report or try again later."
-            if not getattr(exc, "configured", True):
-                message = "This question needs an AI provider. Try listing cities or opening the Net Sales report."
-            return Investigation(
-                "unavailable", message,
-                reset_at=getattr(exc, "reset_at", None), failure_category="provider_unavailable", **evidence,
-            )
+            plan = reviewed_fallback(context, task)
+            if plan is None:
+                message = "Free AI is temporarily unavailable. Use a reviewed report or try again later."
+                if not getattr(exc, "configured", True):
+                    message = "This question needs an AI provider. Try listing cities or opening the Net Sales report."
+                return Investigation(
+                    "unavailable", message,
+                    reset_at=getattr(exc, "reset_at", None), failure_category="provider_unavailable", **evidence,
+                )
+            fallback = True
+            evidence.update(reset_at=getattr(exc, "reset_at", None),
+                            source_note="AI was unavailable. A matching reviewed catalog query produced these results.")
         except (ProviderOutputError, InvalidPlan):
             if attempt == 0:
                 diagnostic = "Return only a complete PostgreSQL SELECT. No Markdown, JSON, comments or explanations."
                 continue
-            return Investigation(
-                "rejected", "The AI did not return a complete query after one correction. Try a simpler question.",
-                failure_category="plan_rejected", **evidence,
-            )
+            plan = reviewed_fallback(context, task)
+            if plan is None:
+                return Investigation(
+                    "rejected", "The AI did not return a complete query after one correction. Try a simpler question.",
+                    failure_category="plan_rejected", **evidence,
+                )
+            fallback = True
+            evidence["source_note"] = "AI did not return complete SQL. A matching reviewed catalog query produced these results."
         except ProviderError:
             return Investigation(
                 "rejected", "I couldn't verify the query plan. Rephrase the question or use the manual report.",
@@ -346,7 +357,7 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget, catal
                 step["database"] = result.database
                 step["tables"] = sorted(set(re.findall(r"reporting\.\w+", result.sql_template or "")))
         except (AnalyticsRepairable, CorrectableQuery):
-            if attempt == 0:
+            if attempt == 0 and not fallback:
                 diagnostic = "Use the approved column names and ensure every selected column is grouped or aggregated."
                 continue
             break
@@ -359,7 +370,8 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget, catal
         _require_analyst(user_id, workspace_id)
         return Investigation(
             "answered", "Query results" if result.rows else "No rows matched this question.",
-            result.columns, result.rows, result.truncated, generated_sql=plan.sql, findings=_checked_findings(result, plan.claims),
+            result.columns, result.rows, result.truncated, findings=_checked_findings(result, plan.claims),
+            generated_sql=None if fallback else plan.sql, reviewed_sql=plan.sql if fallback else None,
             query_parameters=json.dumps(parameters, default=str, indent=2, ensure_ascii=False) if parameters else None,
             sql_template=result.sql_template, query_duration_ms=result.duration_ms, **evidence,
         )

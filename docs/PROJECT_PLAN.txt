@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 33  |  2026-12-31  |  Catalog-grounded SQL and result checks
+Revision 34  |  2026-12-31  |  SQL-only generation and reviewed fallbacks
 Current milestone   P11 complete. SQL-only generation for live Ask requests.
                     Hosted CI enabled. Live benchmarks remain opt-in.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -2097,3 +2097,22 @@ Local verification passed the asset build, Django checks and 133 tests.
 Two catalog syncs rebuilt six offline vectors then zero. The restricted
 Tiny reader returned three completed lines and four units. The checked
 refund join yielded INR 17,200 net and INR 800 refunded.
+
+D-028 | 2026-12-31 | P06 | Live generation latency and reviewed fallback
+At 5c2f5a5 Actions run 52989551003 passed. Two production attempts to
+count completed lines and a units-by-city request exceeded ten seconds.
+The monthly city list kept the independent report when model SQL failed
+validation. Keep the 15-second provider and 20-second analysis budgets.
+Allow Cloudflare up to 14 seconds within the remaining provider deadline.
+
+Narrow the prompt to the columns needed for the measure, dimensions,
+approved join and filters. Include an example only after checking the
+requested shape. On provider unavailability or incomplete output after
+correction, allow an exact current catalog example through the same SQL
+checks and restricted reader. Reject any missing filter or grouping.
+Keep policy denials terminal. Add a reviewed example for units sold by
+city. Reuse Shiki and native details, with Reviewed SQL and AI-generated
+SQL labeled separately. Never attribute reviewed fallback SQL to a model.
+The timeout test verifies the completed-line fallback and refuses the
+same query for a Mumbai filter it cannot satisfy. The 22 focused checks
+passed after correcting the simulated provider exception.

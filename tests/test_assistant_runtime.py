@@ -24,7 +24,7 @@ REQUEST = GenerationRequest((Message("user", "Count completed lines."),), {"type
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("budget, expected", [(15, 10), (3, 3)])
+@pytest.mark.parametrize("budget, expected", [(15, 14), (3, 3)])
 def test_cloudflare_generation_timeout_respects_deadline_and_keeps_reservation(budget, expected, monkeypatch):
     monkeypatch.setattr("apps.assistant.runtime.monotonic", lambda: 100.0)
     timeouts = []

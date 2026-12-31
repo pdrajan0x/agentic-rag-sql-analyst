@@ -10,10 +10,11 @@ from apps.accounts.models import Membership
 from apps.analytics.gateway import QueryResult
 from apps.analytics.sql_validation import validate_query
 from apps.assistant.providers import (
-    CLOUDFLARE_EMBEDDING_MODEL, CLOUDFLARE_GENERATION_MODEL, GROQ_GENERATION_MODEL, CloudflareProvider,
+    CLOUDFLARE_EMBEDDING_MODEL, CLOUDFLARE_GENERATION_MODEL, GROQ_GENERATION_MODEL, CloudflareProvider, ProviderTimeout,
 )
 from apps.assistant.quota import QuotaLimits, open_circuit, reserve
 from apps.assistant.runtime import Attempt, Broker, ProviderSlot, VerifiedAccount
+from apps.catalog.glossary import EXAMPLES
 from apps.commerce.demo.service import seed_profile
 from apps.commerce.models import Order
 from apps.workspace.views import _analysis_sources
@@ -176,6 +177,41 @@ def test_monthly_ai_sql_and_independent_order_check(demo, ask_workspace, order_c
     assert "SELECT DISTINCT city" in trace["generated_sql"] and "start_1" not in trace["generated_sql"]
     evidence = client.get(reverse("workspace:run_evidence", args=[run.pk]))
     assert b"AI-generated SQL" in evidence.content and b"start_1" not in evidence.content
+
+
+@pytest.mark.django_db(transaction=True)
+def test_provider_timeout_runs_only_a_matching_reviewed_example(demo, ask_workspace, order_catalog, client, monkeypatch):
+    from dataclasses import replace
+    from apps.assistant import workflow
+
+    context = replace(workflow.search_catalog(executable_only=True), examples=EXAMPLES)
+    monkeypatch.setattr(workflow, "search_catalog", lambda **kwargs: context)
+    calls = []
+
+    def timeout(*args, **kwargs):
+        raise ProviderTimeout()
+
+    def execute(*, query, parameters, snapshot, **kwargs):
+        calls.append(query)
+        assert parameters == {"status": "completed"}
+        statement, _ = validate_query(query, parameters, snapshot=snapshot)
+        return QueryResult(("lines",), ((3,),), False, 5, statement, "test")
+
+    account = "e" * 32
+    provider = CloudflareProvider(account, "test-key", free_verified=True, transport=timeout)
+    monkeypatch.setattr("apps.workspace.views.start_broker", lambda **kwargs: Broker((
+        ProviderSlot(provider, VerifiedAccount(account)),
+    )))
+    monkeypatch.setattr(workflow, "execute_exploratory_query", execute)
+    route = select_ask_workspace(client, demo[1], ask_workspace)
+    response = client.post(route, {"question": "How many completed order lines are there?"}, HTTP_HX_REQUEST="true")
+    answer = response.context["answer"]
+    assert answer.status == "answered" and answer.generated_sql is None
+    assert answer.reviewed_sql == calls[0] and "order_status = :status" in calls[0]
+    assert b"Reviewed SQL" in response.content and b"AI-generated SQL" not in response.content
+    assert b"AI request timed out" in response.content
+    filtered = client.post(route, {"question": "How many completed order lines in Mumbai?"})
+    assert filtered.context["answer"].status == "unavailable" and len(calls) == 1
 
 
 @pytest.mark.django_db(transaction=True)

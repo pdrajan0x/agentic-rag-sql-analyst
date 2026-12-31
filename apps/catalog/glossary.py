@@ -123,6 +123,12 @@ EXAMPLES = (
         parameters=(), entry_keys=("order_lines",),
     ),
     ReviewedExample(
+        id="units_sold_by_city", version=1, effective_from=EFFECTIVE_FROM,
+        question="How many units were sold by city?",
+        sql="SELECT city, SUM(quantity) AS units FROM reporting.order_lines WHERE order_status = :status GROUP BY city ORDER BY city",
+        parameters=(ExampleParameter("status", COMPLETED.description, COMPLETED.sample),), entry_keys=("order_lines",),
+    ),
+    ReviewedExample(
         id="refund_amount", version=1, effective_from=EFFECTIVE_FROM,
         question="What is the total amount of successful refunds?",
         sql="SELECT COALESCE(SUM(amount), 0) AS refunded FROM reporting.refund_allocations",

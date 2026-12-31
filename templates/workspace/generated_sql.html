@@ -1,7 +1,7 @@
-{% if proposal %}
+{% if proposal or reviewed %}
   <details open>
-    <summary>AI-generated SQL{% if redacted %} · Redacted{% elif failure == "sql_rejected" %} · Rejected before execution{% elif not executed %} · Unsuccessful{% endif %}</summary>
-    <pre class="whitespace-pre-wrap wrap-anywhere"><code data-sql>{{ proposal }}</code></pre>
+    <summary>{% if reviewed %}Reviewed SQL{% else %}AI-generated SQL{% endif %}{% if redacted %} · Redacted{% endif %}</summary>
+    <pre class="whitespace-pre-wrap wrap-anywhere"><code data-sql>{% firstof reviewed proposal %}</code></pre>
   </details>
 {% endif %}
 {% if parameters %}

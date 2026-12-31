@@ -12,7 +12,7 @@
   </div>
   <section class="surface report-result" aria-label="Investigation result">
     {% include "workspace/run_result_content.html" %}
-    {% if evidence.can_inspect and evidence.trace.generated_sql %}
+    {% if evidence.can_inspect and evidence.trace.sql %}
       <div class="analysis-steps">
         {% include "workspace/generated_sql.html" with proposal=evidence.trace.generated_sql executed=evidence.trace.sql redacted=True only %}
       </div>

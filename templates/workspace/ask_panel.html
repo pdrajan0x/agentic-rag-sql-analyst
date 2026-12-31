@@ -60,9 +60,9 @@
         {% endif %}
         {% include "workspace/analysis_steps.html" %}
         {% include "workspace/intermediate_results.html" with outputs=answer.prior_outputs %}
-        {% if may_inspect_sql and answer.generated_sql %}
+        {% if may_inspect_sql and answer.generated_sql or may_inspect_sql and answer.reviewed_sql %}
           <section class="analysis-steps" aria-label="Query SQL">
-            {% include "workspace/generated_sql.html" with proposal=answer.generated_sql parameters=answer.query_parameters executed=answer.sql_template failure=answer.failure_category only %}
+            {% include "workspace/generated_sql.html" with proposal=answer.generated_sql reviewed=answer.reviewed_sql parameters=answer.query_parameters executed=answer.sql_template only %}
           </section>
         {% endif %}
         {% if answer.rows %}
