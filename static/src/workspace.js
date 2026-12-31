@@ -10,6 +10,32 @@ document.getElementById("schema-search")?.addEventListener("input", event => {
   document.getElementById("schema-empty").hidden = count > 0;
 });
 
+const welcome = document.getElementById("welcome");
+if (welcome?.showModal) {
+  const opener = document.querySelector('[data-dialog-open="welcome"]');
+  opener.hidden = false;
+  const navigation = performance.getEntriesByType("navigation")[0];
+  const entry = navigation?.type === "navigate" && (!document.referrer ||
+    new URL(document.referrer).origin !== location.origin);
+  const key = "analyst-intro-v1";
+  let first = entry;
+  try {
+    first = !sessionStorage.getItem(key);
+    sessionStorage.setItem(key, "seen");
+  } catch { /* A direct visit still works with storage disabled. */ }
+  if (first || entry) welcome.showModal();
+  for (const link of welcome.querySelectorAll("a")) {
+    if (link.pathname === location.pathname) {
+      link.addEventListener("click", event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        welcome.close();
+        document.querySelector("#id_query, #id_question, #schema-search")?.focus();
+      });
+    }
+  }
+}
+
 function setEvidenceStatus(dialog, message) {
   const content = dialog.querySelector("#run-evidence-content");
   if (!content) return;

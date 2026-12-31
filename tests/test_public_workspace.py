@@ -34,6 +34,8 @@ def test_published_workspace_is_session_private_and_supports_composite_questions
     assert any("refunds" in step["tables"] for step in steps)
     assert any("return_requests" in step["tables"] for step in steps)
     assert b"Query output" in answer.content and b"View SQL" in answer.content
+    assert b"No AI call" in answer.content and b"2 reporting steps" in answer.content
+    assert not run.technical_trace.details["attempts"]
     assert Membership.objects.get(user=run.owner).role == Membership.Role.ANALYST
     assert client.post(reverse("workspace:run_save", args=[run.pk])).status_code == 302
     assert client.get(reverse("workspace:run_detail", args=[run.pk])).status_code == 200

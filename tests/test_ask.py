@@ -63,6 +63,21 @@ def test_ranking_clarification_and_outage_fallback(demo, ask_workspace, client, 
     assert client.get(reverse("workspace:net_sales")).status_code == 200
 
 
+def test_answer_source_distinguishes_generation_search_and_unavailable():
+    from apps.assistant.quota import CLOUDFLARE_EMBEDDING_MODEL, CLOUDFLARE_GENERATION_MODEL
+    from apps.assistant.runtime import Attempt
+    from apps.workspace.views import _analysis_sources
+
+    search = Attempt("cloudflare", CLOUDFLARE_EMBEDDING_MODEL, "completed")
+    success = Attempt("cloudflare", CLOUDFLARE_GENERATION_MODEL, "completed")
+    failure = Attempt("cloudflare", CLOUDFLARE_GENERATION_MODEL, "unavailable")
+    fake = Attempt("fake", "fake:analysis:v1", "completed")
+    assert _analysis_sources([search], [])["model"] == "AI search only"
+    assert _analysis_sources([search, success], [])["model"].startswith("Live AI")
+    assert _analysis_sources([failure], [])["model"] == "No AI response"
+    assert _analysis_sources([fake], [])["model"] == "Offline test model"
+
+
 def test_greeting_has_no_empty_evidence(demo, ask_workspace, client):
     route = select_ask_workspace(client, demo[1], ask_workspace)
     response = client.post(route, {"question": "hi"}, HTTP_HX_REQUEST="true")

@@ -19,6 +19,16 @@ from .views import workspace_context
 
 EXAMPLES = [
     {
+        "title": "City volume", "params": "",
+        "query": """SELECT city,
+       COUNT(*) AS order_lines,
+       SUM(quantity) AS units,
+       COUNT(DISTINCT category_slug) AS categories
+FROM reporting.order_lines
+GROUP BY city
+ORDER BY order_lines DESC, city;""",
+    },
+    {
         "title": "Category revenue", "params": '{"status": "completed"}',
         "query": """WITH credits AS (
     SELECT line_id, SUM(amount) AS refunded
@@ -61,13 +71,60 @@ GROUP BY city, category_slug
 HAVING SUM(quantity) >= :minimum
 ORDER BY discounts DESC, city, category_slug;""",
     },
+    {
+        "title": "Order mix", "params": "",
+        "query": """SELECT order_status,
+       COUNT(*) AS order_lines,
+       COUNT(DISTINCT city) AS cities,
+       SUM(quantity) AS units,
+       ROUND(AVG(quantity), 2) AS units_per_line
+FROM reporting.order_lines
+GROUP BY order_status
+ORDER BY order_lines DESC;""",
+    },
+    {
+        "title": "Price range", "params": "",
+        "query": """SELECT category_slug,
+       MIN(unit_price) AS lowest_price,
+       MAX(unit_price) AS highest_price,
+       ROUND(SUM(quantity * unit_price)
+             / NULLIF(SUM(quantity), 0), 2) AS weighted_price
+FROM reporting.order_lines
+GROUP BY category_slug
+ORDER BY weighted_price DESC;""",
+    },
+    {
+        "title": "Refund size", "params": "",
+        "query": """WITH credits AS (
+    SELECT line_id, SUM(amount) AS refunded
+    FROM reporting.refund_allocations
+    GROUP BY line_id
+)
+SELECT o.category_slug, COUNT(*) AS refunded_lines,
+       ROUND(AVG(c.refunded), 2) AS average_refund,
+       MAX(c.refunded) AS largest_refund
+FROM reporting.order_lines AS o
+JOIN credits AS c ON o.line_id = c.line_id
+GROUP BY o.category_slug
+ORDER BY average_refund DESC;""",
+    },
+    {
+        "title": "City demand", "params": '{"city": "Mumbai", "status": "completed"}',
+        "query": """SELECT category_slug,
+       SUM(quantity) AS units,
+       SUM(quantity * unit_price - line_discount) AS sales_before_refunds
+FROM reporting.order_lines
+WHERE city = :city AND order_status = :status
+GROUP BY category_slug
+ORDER BY units DESC, category_slug;""",
+    },
 ]
 
 
 class QueryForm(forms.Form):
     query = forms.CharField(
         label="SQL query", max_length=4096,
-        initial="SELECT city, COUNT(*) AS order_lines\nFROM reporting.order_lines\nGROUP BY city\nORDER BY city;",
+        initial=EXAMPLES[0]["query"],
         widget=forms.Textarea(attrs={"rows": 7, "spellcheck": "false", "autocapitalize": "off"}),
     )
     parameters = forms.CharField(

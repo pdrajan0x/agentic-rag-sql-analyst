@@ -1,0 +1,15 @@
+<dialog class="dialog welcome" id="welcome" aria-labelledby="welcome-title">
+  <form method="dialog">
+    <button class="welcome-close" aria-label="Close introduction" autofocus><i data-lucide="x"></i></button>
+  </form>
+  <div class="welcome-art" aria-hidden="true">
+    <span class="brand-mark"><i></i><i></i><i></i></span>
+  </div>
+  <h2 id="welcome-title">Explore your data</h2>
+  <nav aria-label="Quick start">
+    <a href="{% url 'workspace:ask' %}"><i data-lucide="sparkles"></i><strong>Ask a question</strong><small>Trace the answer</small><i data-lucide="arrow-right"></i></a>
+    <a href="{% url 'workspace:sql_query' %}"><i data-lucide="square-terminal"></i><strong>Run SQL</strong><small>Try a sample query</small><i data-lucide="arrow-right"></i></a>
+    <a href="{% url 'workspace:schema' %}"><i data-lucide="columns-3"></i><strong>Browse schema</strong><small>Tables and columns</small><i data-lucide="arrow-right"></i></a>
+  </nav>
+  <form method="dialog"><button class="btn btn-primary">Got it</button></form>
+</dialog>

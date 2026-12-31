@@ -1,9 +1,9 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 23  |  2026-12-31  |  P12 public analytics workspace
-Current milestone   P10 offline evaluation and the recurring Free Railway
-                    demo are verified. Hosted CI and live AI checks are pending.
+Revision 24  |  2026-12-31  |  SQL workbench and analysis sources
+Current milestone   Public workspace deployed on Railway with live Cloudflare
+                    generation verified. Hosted CI is pending.
 Scope               P00-P11 core release. P12 post-release extensions.
-Spending ceiling    INR 0. Railway runs on recurring Free. Live AI is disabled.
+Spending ceiling    INR 0. Railway Free and Workers Free with app quota limits.
 
 Task states are TODO, ACTIVE, BLOCKED, DONE and DEFERRED. A DONE entry
 requires verification evidence. Each phase begins after the preceding
@@ -26,8 +26,9 @@ Variables          SECRET_KEY signs Django secrets. DATABASE_URL is the web
                    distinct readers. MIGRATION_DATABASE_URL owns Django DDL.
                    POSTGRES_ADMIN_DATABASE_URL is for bootstrap and tests.
                    Keep actual credentials in ignored .env or platform secrets.
-Free plans         Account verification pending for Cloudflare, Groq and
-                   Railway. No dashboard inspection or live tests recorded.
+Free plans         Railway Free and Workers Free checked on 31 December 2026.
+                   Renew Workers Free verification within seven UTC days.
+                   Groq is disabled pending separate verification.
 Git                origin/main. See the local HANDOVER.txt for the
                    confirmed milestone. Keep the handover Git-ignored.
 UI skill           Codex loaded .agents/skills/pick-ui-library/SKILL.md after
@@ -1853,8 +1854,8 @@ Ask offers one-click questions, records elapsed time by stage, and lists
 the actual data sources and parameterized business SQL. The existing
 four-query and 20-second limits apply across sequential requests separated
 by “then”. The ranked sales and returns analysis passes the selected cities,
-month and category into the approved return policy check. Live providers
-remain disabled pending free-plan verification.
+month and category into the approved return policy check. These reviewed
+queries execute on PostgreSQL without requiring a language model.
 
 The local build, Django check, restricted SQL examples and 44 focused tests
 passed, including the Chromium suite. A separate guest browser ran all seven
@@ -1867,3 +1868,28 @@ seven suggested questions and the two late returns among four eligible
 for the electronics decline cohort. The three editor examples returned
 3, 5 and 15 rows. Verified draft restoration, session isolation, schema
 search and the 390 px layouts for Overview, Ask, Schema and SQL query.
+
+P12 SQL workbench and analysis sources, 31 December 2026
+---------------------------------------------------------
+Five editable tabs open initially. Eight examples share the read-only
+PostgreSQL gateway. The tab strip supports arrow keys, Home, End, Delete,
+F2 and double-click. Drafts and names survive a refresh in the browser tab.
+Results stay in memory and disappear after editing the query or parameters.
+A short public welcome dialog links to Ask, SQL and Schema on first visits
+and direct external entries. Quick start reopens it from the header.
+
+Codex verified the existing project skill with npx.cmd --yes skills@1.13.1
+list -a codex. The pick-ui-library recommendation for tabs and dialogs
+uses Base UI as a behavior reference. Django and HTMX retain native buttons
+and dialog alongside Shiki. Frosted surfaces surround an opaque editor.
+
+Ask shows recorded database work and completed provider calls separately.
+Cloudflare GPT-OSS 120B generated a verified count of 4,986 order lines in
+the Railway workspace. The October to November electronics question used
+two reporting steps with no model call. Its production rerun returned the
+same INR 6,000 Bengaluru decline and two late returns out of four eligible.
+
+The asset build and Django checks passed. All 41 focused tests passed,
+including Chromium and all eight examples on a restricted PostgreSQL reader.
+Separate public browser checks covered first entry, dismissal, internal
+navigation, reload, query results, draft restoration and mobile layouts.

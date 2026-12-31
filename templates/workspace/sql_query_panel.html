@@ -4,8 +4,13 @@
       The active workspace changed. <a class="policy-link" href="{% url 'workspace:sql_query' %}">Open the SQL editor for this workspace.</a>
     </p>
   {% elif form %}
-    <section class="surface min-w-0" aria-label="Query editor">
-      <p class="helptext">Snapshot {{ snapshot|date:"j F Y, H:i" }} · Asia/Kolkata · Up to {{ row_limit }} rows</p>
+    <section class="editor-surface" aria-label="Query editor">
+      <div class="editor-meta">
+        <span><i data-lucide="database"></i>PostgreSQL</span>
+        <span><i data-lucide="lock-keyhole"></i>Read-only</span>
+        <span>{{ row_limit }} rows max</span>
+        <span>Snapshot {{ snapshot|date:"j M Y" }}</span>
+      </div>
       <form class="sql-form" method="post" action="{% url 'workspace:sql_query' %}"
             hx-post="{% url 'workspace:sql_query' %}" hx-target="#sql-query-panel" hx-swap="outerHTML"
             hx-sync="this:drop" hx-disabled-elt="find fieldset">
@@ -14,11 +19,16 @@
         <fieldset class="form-stack min-w-0">
           <legend class="sr-only">SQL statement and parameters</legend>
           {% include "components/field.html" with field=form.query %}
-          {% include "components/field.html" with field=form.parameters %}
-          <div class="form-actions">
-            <button class="btn btn-primary" type="submit"><i data-lucide="play"></i>Run query</button>
-            <small>Ctrl / ⌘ + Enter</small>
-            <span class="sql-pending" role="status">Running query…</span>
+          <div class="bench-actions">
+            <details class="parameters"{% if form.parameters.value or form.parameters.errors %} open{% endif %}>
+              <summary>Parameters</summary>
+              {% include "components/field.html" with field=form.parameters %}
+            </details>
+            <div class="form-actions">
+              <span class="sql-pending" role="status">Running query…</span>
+              <small>Ctrl / ⌘ + Enter</small>
+              <button class="btn btn-primary" type="submit"><i data-lucide="play"></i>Run query</button>
+            </div>
           </div>
         </fieldset>
       </form>
@@ -40,7 +50,7 @@
       <p class="notice notice-error" role="alert" tabindex="-1" data-sql-feedback>{{ query_error }}</p>
     {% endif %}
     {% if result %}
-      <section class="surface min-w-0" aria-labelledby="sql-results-heading">
+      <section class="surface min-w-0" data-query-output aria-labelledby="sql-results-heading">
         <h2 id="sql-results-heading" tabindex="-1" data-sql-feedback>Query results</h2>
         {% if result.truncated %}
           <p class="helptext">Showing {{ result.rows|length }} row{{ result.rows|length|pluralize }}. The result reached the output limit.</p>

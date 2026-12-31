@@ -154,6 +154,21 @@ def test_role_isolation_and_web_permissions(scoped_database):
                 reader.execute("UPDATE reporting.order_lines SET quantity = 2")
 
 
+def test_all_workbench_examples_execute_on_the_scoped_reader(scoped_database, settings):
+    from apps.workspace.query_views import EXAMPLES
+
+    _, _, readers, _, _, _ = scoped_database
+    workspace = next(iter(readers))
+    settings.ANALYTICS_DATABASE_URLS = {str(workspace): readers[workspace]}
+    assert len(EXAMPLES) >= 5
+    for example in EXAMPLES:
+        result = execute_exploratory_query(
+            workspace_id=workspace, query=example["query"], parameters=json.loads(example["params"] or "{}"),
+            snapshot=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        )
+        assert result.columns, example["title"]
+
+
 def test_gateway_keeps_alternating_workspace_results_separate(scoped_database, settings, caplog):
     _, _, readers, _, _, _ = scoped_database
     a, b = readers

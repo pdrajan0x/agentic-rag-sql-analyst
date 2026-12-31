@@ -1,6 +1,10 @@
 <section class="analysis-steps" aria-label="Analysis details">
   <div class="report-heading"><h3>Analysis details</h3><small>{{ elapsed }} ms total</small></div>
   {% if not trace_only %}
+  <div class="execution-sources">
+    {% if sources.database %}<span><i data-lucide="database"></i>PostgreSQL{% if sources.reads %} · {{ sources.reads }} reporting step{{ sources.reads|pluralize }}{% endif %}</span>{% endif %}
+    <span>{{ sources.model }}</span>
+  </div>
   {% if answer.metric %}<p><strong>{{ answer.metric.name }} v{{ answer.metric.version }}</strong> · {{ answer.metric.description }}</p>{% endif %}
   {% if answer.source_note %}<p>{{ answer.source_note }}</p>{% endif %}
   {% if answer.schema_source_ids %}<p>Catalog sources · {{ answer.schema_source_ids|join:", " }}</p>{% endif %}

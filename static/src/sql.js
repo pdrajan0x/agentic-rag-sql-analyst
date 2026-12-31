@@ -32,15 +32,20 @@ function highlight() {
   editor.className = "code-editor";
   const preview = document.createElement("pre");
   preview.setAttribute("aria-hidden", "true");
+  const lines = document.createElement("pre");
+  lines.className = "line-numbers";
+  lines.setAttribute("aria-hidden", "true");
   input.before(editor);
-  editor.append(preview, input);
+  editor.append(preview, lines, input);
   input.wrap = "off";
+  input.rows = Math.min(15, Math.max(7, input.value.split("\n").length));
   function syncScroll() {
-    preview.scrollTop = input.scrollTop;
+    lines.scrollTop = preview.scrollTop = input.scrollTop;
     preview.scrollLeft = input.scrollLeft;
   }
   function paint() {
     colorize(preview, input.value);
+    lines.textContent = input.value.split("\n").map((_, i) => i + 1).join("\n");
     syncScroll();
   }
   input.addEventListener("input", paint);
@@ -53,13 +58,18 @@ function setupTabs(bar) {
   const template = panel().cloneNode(true);
   const examples = JSON.parse(document.getElementById("query-examples").textContent);
   const key = "sql-drafts-" + bar.dataset.workspace;
-  let tabs = [{ title: "City volume", query: template.querySelector("[name=query]").value, params: "" }];
+  const picker = document.querySelector(".example-picker");
+  const list = bar.querySelector(".drafts");
+  let tabs = examples.slice(0, 5).map(example => ({ ...example }));
   let active = 0;
-  let sequence = 1;
+  let sequence = 0;
   try {
     const drafts = JSON.parse(sessionStorage.getItem(key));
     if (drafts?.tabs?.length && drafts.tabs[drafts.active]) {
       tabs = drafts.tabs;
+      if (!drafts.version) {
+        tabs.push(...examples.slice(0, 5).filter(ex => !tabs.some(tab => tab.title === ex.title)));
+      }
       active = drafts.active;
       sequence = drafts.sequence;
     }
@@ -72,40 +82,104 @@ function setupTabs(bar) {
     tabs[active].params = form.elements.parameters.value;
     try {
       const drafts = tabs.map(({ title, query, params }) => ({ title, query, params }));
-      sessionStorage.setItem(key, JSON.stringify({ active, tabs: drafts, sequence }));
+      sessionStorage.setItem(key, JSON.stringify({ version: 2, active, tabs: drafts, sequence }));
     } catch { /* Drafts still work for the lifetime of this page. */ }
   }
 
+  function closeTab(index) {
+    if (tabs.length === 1) return;
+    save();
+    tabs[active].panel = panel();
+    tabs.splice(index, 1);
+    active = Math.min(index < active ? active - 1 : active, tabs.length - 1);
+    show();
+    selected().focus();
+  }
+
+  const selected = () => list.querySelector("[aria-selected=true]");
+
+  function rename() {
+    const button = selected();
+    const input = document.createElement("input");
+    const tab = tabs[active];
+    input.setAttribute("aria-label", "Query name");
+    input.value = tab.title;
+    input.maxLength = 36;
+    button.replaceWith(input);
+    input.select();
+    input.onkeydown = event => {
+      if (event.key !== "Enter" && event.key !== "Escape") return;
+      event.preventDefault();
+      if (event.key === "Escape") input.value = tab.title;
+      input.blur();
+      button.focus();
+    };
+    input.onblur = () => {
+      tab.title = input.value.trim() || tab.title;
+      button.textContent = tab.title;
+      input.replaceWith(button);
+      button.nextElementSibling?.setAttribute("aria-label", "Close " + tab.title);
+      save();
+    };
+  }
+
   function renderTabs() {
-    const list = bar.querySelector(".drafts");
-    list.replaceChildren();
-    tabs.forEach((tab, index) => {
-      const group = document.createElement("span");
-      const select = document.createElement("button");
-      select.type = "button";
-      select.textContent = tab.title;
-      select.setAttribute("aria-pressed", index === active);
-      select.onclick = () => {
-        if (index !== active) open(index);
-      };
-      group.append(select);
-      if (tabs.length > 1) {
-        const close = document.createElement("button");
-        close.type = "button";
-        close.setAttribute("aria-label", "Close " + tab.title);
-        close.textContent = "×";
-        close.onclick = () => {
-          save();
-          tabs[active].panel = panel();
-          tabs.splice(index, 1);
-          active = Math.min(index < active ? active - 1 : active, tabs.length - 1);
-          show();
+    // Keep the buttons mounted during selection so double-click can rename.
+    if (list.children.length !== tabs.length) {
+      list.replaceChildren();
+      tabs.forEach((tab, index) => {
+        const group = document.createElement("span");
+        group.setAttribute("role", "presentation");
+        const select = document.createElement("button");
+        select.type = "button";
+        select.id = "draft-" + index;
+        select.setAttribute("role", "tab");
+        select.title = "Double-click to rename";
+        select.textContent = tab.title;
+        select.onclick = () => { if (index !== active) open(index); };
+        select.ondblclick = rename;
+        select.onkeydown = event => {
+          const to = { ArrowLeft: (index + tabs.length - 1) % tabs.length,
+            ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 };
+          if (event.key === "F2") return rename();
+          if (event.key === "Delete") return closeTab(index);
+          if (!Object.hasOwn(to, event.key)) return;
+          event.preventDefault();
+          open(to[event.key]);
+          selected().focus();
         };
-        group.append(close);
-      }
-      list.append(group);
+        group.append(select);
+        if (tabs.length > 1) {
+          const close = document.createElement("button");
+          close.type = "button";
+          close.setAttribute("aria-label", "Close " + tab.title);
+          close.textContent = "×";
+          close.onclick = () => closeTab(index);
+          group.append(close);
+        }
+        list.append(group);
+      });
+    }
+    [...list.children].forEach((group, index) => {
+      const button = group.firstChild;
+      button.setAttribute("aria-selected", index === active);
+      button.tabIndex = index === active ? 0 : -1;
+      if (button.nextSibling) button.nextSibling.tabIndex = button.tabIndex;
+      if (index === active) button.setAttribute("aria-controls", "sql-query-panel");
+      else button.removeAttribute("aria-controls");
     });
-    list.querySelector("[aria-pressed=true]").scrollIntoView({ block: "nearest", inline: "nearest" });
+    panel().setAttribute("role", "tabpanel");
+    panel().setAttribute("aria-labelledby", selected().id);
+    revealActiveTab();
+  }
+
+  function revealActiveTab() {
+    const group = selected()?.parentElement;
+    if (!group) return;
+    const bounds = group.getBoundingClientRect();
+    const viewport = list.getBoundingClientRect();
+    if (bounds.left < viewport.left) list.scrollLeft += bounds.left - viewport.left;
+    else if (bounds.right > viewport.right) list.scrollLeft += bounds.right - viewport.right;
   }
 
   function open(index) {
@@ -121,6 +195,7 @@ function setupTabs(bar) {
     if (!tab.panel) {
       next.querySelector("[name=query]").value = tab.query;
       next.querySelector("[name=parameters]").value = tab.params;
+      next.querySelector(".parameters").open = Boolean(tab.params);
     }
     if (panel() !== next) panel().replaceWith(next);
     window.htmx.process(next);
@@ -135,14 +210,20 @@ function setupTabs(bar) {
     open(tabs.length - 1);
     panel().querySelector("[name=query]").focus();
   };
-  bar.querySelector("select").onchange = event => {
+  bar.querySelector("[data-rename]").onclick = rename;
+  picker.hidden = false;
+  picker.querySelector("select").onchange = event => {
     const example = examples[event.target.value];
     if (!example) return;
     tabs.push({ ...example });
     event.target.value = "";
     open(tabs.length - 1);
   };
-  document.addEventListener("input", save);
+  document.addEventListener("input", event => {
+    if (!event.target.closest(".sql-form")) return;
+    save();
+    panel().querySelector("[data-query-output]")?.setAttribute("hidden", "");
+  });
   document.addEventListener("keydown", event => {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && event.target.closest(".sql-form")) {
       event.preventDefault();
@@ -150,14 +231,16 @@ function setupTabs(bar) {
     }
   });
   document.addEventListener("htmx:beforeRequest", event => {
-    if (event.detail.target.id === "sql-query-panel") bar.disabled = true;
+    if (event.detail.target.id === "sql-query-panel") bar.disabled = picker.querySelector("select").disabled = true;
   });
-  document.addEventListener("htmx:afterRequest", () => { bar.disabled = false; });
+  document.addEventListener("htmx:afterRequest", () => { bar.disabled = picker.querySelector("select").disabled = false; });
   document.addEventListener("htmx:afterSwap", () => {
-    if (!panel()?.querySelector(".sql-form")) bar.hidden = true;
+    if (!panel()?.querySelector(".sql-form")) bar.hidden = picker.hidden = true;
+    else renderTabs();
   });
   bar.hidden = false;
   show();
+  new ResizeObserver(revealActiveTab).observe(list);
 }
 
 const bar = document.getElementById("query-tabs");

@@ -38,7 +38,10 @@
         <header class="topbar">
           {% if request.public_workspace %}
             <span class="workspace-name"><i data-lucide="layers"></i>Commerce analytics</span>
-            <a class="db-link" href="{% url 'workspace:schema' %}"><i data-lucide="database"></i>PostgreSQL</a>
+            <div class="top-tools">
+              <a class="db-link" href="{% url 'workspace:schema' %}"><i data-lucide="database"></i>PostgreSQL</a>
+              <button type="button" data-dialog-open="welcome" aria-label="Quick start" title="Quick start" hidden><i data-lucide="circle-help"></i></button>
+            </div>
           {% else %}
           {% if memberships %}
             <a href="{% url 'workspace:workspaces' %}" class="workspace-link" data-dialog-open="workspace-dialog">
@@ -61,6 +64,7 @@
         </main>
       </div>
     </div>
+    {% if request.public_workspace %}{% include "components/welcome.html" %}{% endif %}
     {% if memberships and not request.public_workspace %}
       {% include "components/dialog.html" with dialog_id="workspace-dialog" dialog_title="Choose workspace" dialog_content="workspace/select_form.html" %}
     {% endif %}

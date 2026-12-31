@@ -22,6 +22,7 @@ from apps.analytics.metrics import NET_SALES, compare_city_net_sales
 from apps.assistant.budget import InvestigationBudget
 from apps.assistant.conversation import SELECTION_SESSION_KEY, SalesContext, context_records, save_context
 from apps.assistant.metric_routing import MetricRequest
+from apps.assistant.quota import CLOUDFLARE_EMBEDDING_MODEL
 from apps.assistant.run_capture import capture_run
 from apps.assistant.runtime import start_broker
 from apps.assistant.workflow import investigate
@@ -58,6 +59,25 @@ def _filter_editor(dataset, sales, data=None):
         "prior_month": current.prior_month, "current_month": current.current_month,
         "category": current.category, "city": current.city,
     })
+
+
+def _analysis_sources(attempts, steps):
+    completed = [a for a in attempts if a.outcome == "completed"]
+    generation = [a for a in completed if a.model != CLOUDFLARE_EMBEDDING_MODEL]
+    if generation:
+        last = generation[-1]
+        model = "Offline test model" if last.provider == "fake" else f"Live AI · {last.provider.title()} · {last.model}"
+    elif completed:
+        model = "AI search only"
+    elif attempts:
+        model = "No AI response"
+    else:
+        model = "No AI call"
+    reads = sum(
+        1 for step in steps if not step.get("failed") and step.get("database")
+        and (step.get("statements") or step["label"] == "Validate and execute reporting SQL")
+    )
+    return {"model": model, "reads": reads, "database": any(step.get("database") for step in steps)}
 
 
 def _context_token(record):
@@ -158,6 +178,7 @@ def ask(request):
             context.update(
                 answer=result, answer_rows=rows, provider_attempts=broker.attempts,
                 steps=budget.steps, elapsed=elapsed,
+                sources=_analysis_sources(broker.attempts, budget.steps),
                 show_run_evidence=result.status == "answered" or bool(
                     result.schema_source_ids or result.policy_search or broker.attempts
                 ),

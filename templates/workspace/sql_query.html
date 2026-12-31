@@ -1,22 +1,29 @@
 {% extends "base.html" %}
 {% block title %}SQL query | Database Analyst{% endblock %}
 {% block workspace_content %}
-  <header class="page-heading">
-    <h1>SQL query</h1>
-    <p>Run a read-only PostgreSQL query on your workspace data.</p>
+  <header class="bench-heading">
+    <h1>SQL workbench</h1>
+    {% if form %}
+      <label class="example-picker" hidden>
+        <i data-lucide="library"></i>Examples<i data-lucide="chevron-down"></i>
+        <select aria-label="Open an example query">
+          <option value="">Open in a new tab</option>
+          {% for example in examples %}<option value="{{ forloop.counter0 }}">{{ example.title }}</option>{% endfor %}
+        </select>
+      </label>
+    {% endif %}
   </header>
+  <div class="workbench">
   {% if form %}
     <fieldset id="query-tabs" hidden data-workspace="{{ membership.workspace_id }}">
       <legend class="sr-only">Query tabs</legend>
-      <div class="drafts"></div>
-      <button type="button" class="btn btn-secondary" data-new aria-label="New query">+</button>
-      <select aria-label="Open an example query">
-        <option value="">Example queries</option>
-        {% for example in examples %}<option value="{{ forloop.counter0 }}">{{ example.title }}</option>{% endfor %}
-      </select>
+      <div class="drafts" role="tablist" aria-label="Queries"></div>
+      <button type="button" data-new aria-label="New query" title="New query"><i data-lucide="plus"></i></button>
+      <button type="button" data-rename aria-label="Rename query" title="Rename query (F2)"><i data-lucide="pencil"></i></button>
     </fieldset>
     {{ examples|json_script:"query-examples" }}
   {% endif %}
   {% include "workspace/sql_query_panel.html" %}
+  </div>
   <p id="sql-request-error" class="notice notice-error" role="alert" hidden></p>
 {% endblock %}
