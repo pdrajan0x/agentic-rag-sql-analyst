@@ -1,7 +1,8 @@
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from time import monotonic
 
 import psycopg
@@ -21,6 +22,10 @@ class AnalyticsTimeout(AnalyticsUnavailable):
     """The database cancelled a statement that exceeded its time budget."""
 
 
+class AnalyticsRepairable(AnalyticsUnavailable):
+    """A validated read failed on correctable PostgreSQL syntax or schema usage."""
+
+
 @dataclass(frozen=True)
 class QueryResult:
     columns: tuple[str, ...]
@@ -31,13 +36,16 @@ class QueryResult:
 
 def execute_exploratory_query(
     *, workspace_id: int, query: str, parameters: Mapping[str, object],
+    allowed_relations: Collection[str] | None = None, allow_join: bool = True, snapshot: datetime | None = None,
 ) -> QueryResult:
     """Run a validated query for a workspace already authorized by the caller."""
     started = monotonic()
     outcome = "rejected"
     rows = []
     try:
-        statement, bound = validate_query(query, parameters)
+        statement, bound = validate_query(
+            query, parameters, allowed_relations=allowed_relations, allow_join=allow_join, snapshot=snapshot,
+        )
         outcome = "unavailable"
         if type(workspace_id) is not int or workspace_id < 1:
             raise AnalyticsUnavailable("A workspace scope is required.")
@@ -51,7 +59,11 @@ def execute_exploratory_query(
             cursor.execute("SELECT workspace_id FROM reporting.workspace_scope")
             if cursor.fetchall() != [(workspace_id,)]:
                 raise AnalyticsUnavailable("The analytics connection does not match the workspace.")
-            cursor.execute(statement, bound)
+            try:
+                cursor.execute(statement, bound)
+            except (psycopg.errors.SyntaxError, psycopg.errors.UndefinedColumn, psycopg.errors.GroupingError):
+                outcome = "needs_correction"
+                raise AnalyticsRepairable("Check SQL syntax, column names, and grouping against the reporting schema.") from None
             columns = tuple(column.name for column in cursor.description)
             output_bytes = len(json.dumps(columns, ensure_ascii=False).encode("utf-8")) + 2
             for row in cursor:

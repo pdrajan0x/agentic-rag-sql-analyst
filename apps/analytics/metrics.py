@@ -1,9 +1,10 @@
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
 from django.db import connection
+from django.utils.formats import number_format
 from django.utils.timezone import is_aware
 
 REPORT_TIME_ZONE = ZoneInfo("Asia/Kolkata")
@@ -130,6 +131,17 @@ def month_bounds(month: date) -> tuple[datetime, datetime]:
         datetime(month.year, month.month, 1, tzinfo=REPORT_TIME_ZONE),
         datetime(next_year, next_month, 1, tzinfo=REPORT_TIME_ZONE),
     )
+
+
+def preceding_month(month: date) -> date:
+    return (month - timedelta(days=1)).replace(day=1)
+
+
+def inr(amount: Decimal, *, signed=False) -> str:
+    absolute = abs(amount)
+    decimals = 0 if absolute == absolute.to_integral_value() else 2
+    prefix = "−" if amount < 0 else ("+" if signed and amount > 0 else "")
+    return f"{prefix}₹{number_format(absolute, decimal_pos=decimals, force_grouping=True)}"
 
 
 def compare_city_net_sales(

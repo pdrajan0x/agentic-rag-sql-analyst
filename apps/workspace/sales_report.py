@@ -1,10 +1,10 @@
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from django import forms
 from django.utils.formats import number_format
 
-from apps.analytics.metrics import CityNetSalesComparison, REPORT_TIME_ZONE, month_bounds
+from apps.analytics.metrics import CityNetSalesComparison, REPORT_TIME_ZONE, inr, month_bounds, preceding_month
 from apps.commerce.models import Order, OrderItem
 
 
@@ -51,21 +51,10 @@ class NetSalesForm(forms.Form):
         return fields
 
 
-def preceding_month(month):
-    return (month - timedelta(days=1)).replace(day=1)
-
-
 def period_options(first, last):
     while first <= last:
         yield first.isoformat(), first.strftime("%B %Y")
         first = month_bounds(first)[1].date()
-
-
-def inr(amount: Decimal, *, signed=False) -> str:
-    absolute = abs(amount)
-    decimals = 0 if absolute == absolute.to_integral_value() else 2
-    prefix = "−" if amount < 0 else ("+" if signed and amount > 0 else "")
-    return f"{prefix}₹{number_format(absolute, decimal_pos=decimals, force_grouping=True)}"
 
 
 def percent(amount: Decimal | None) -> str:

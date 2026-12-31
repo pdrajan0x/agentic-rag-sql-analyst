@@ -2,6 +2,15 @@ from django import forms
 from django.contrib.auth import get_user_model
 
 from apps.accounts.models import Membership
+from apps.assistant.metric_routing import RANKING_CHOICES
+
+
+class AskForm(forms.Form):
+    question = forms.CharField(
+        label="Question", label_suffix="", max_length=500,
+        widget=forms.Textarea(attrs={"rows": 3, "placeholder": "Which cities had the biggest net sales decline last month?"}),
+    )
+    ranking = forms.ChoiceField(required=False, choices=RANKING_CHOICES)
 
 
 class MemberForm(forms.Form):

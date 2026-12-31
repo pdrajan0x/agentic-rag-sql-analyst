@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "apps.accounts",
+    "apps.assistant",
     "apps.catalog",
     "apps.commerce",
     "apps.workspace",
@@ -119,6 +120,24 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 
 if not env_flag("AI_FREE_ONLY", True):
     raise ImproperlyConfigured("AI_FREE_ONLY must be true.")
-if env_flag("AI_ENABLED", False):
-    raise ImproperlyConfigured("Live AI is unavailable until provider verification is implemented.")
-AI_ENABLED = False
+AI_ENABLED = env_flag("AI_ENABLED", False)
+AI_FAKE_ENABLED = env_flag("AI_FAKE_ENABLED", False)
+if AI_ENABLED and AI_FAKE_ENABLED:
+    raise ImproperlyConfigured("Select either live AI or the offline fake provider.")
+
+for setting, expected in {
+    "AI_PRIMARY_PROVIDER": "cloudflare",
+    "AI_FALLBACK_PROVIDER": "groq",
+    "CLOUDFLARE_GENERATION_MODEL": "@cf/openai/gpt-oss-120b",
+    "CLOUDFLARE_EMBEDDING_MODEL": "@cf/baai/bge-base-en-v1.5",
+    "GROQ_GENERATION_MODEL": "openai/gpt-oss-120b",
+    "AI_EMBEDDING_DIMENSIONS": "768",
+}.items():
+    if (os.environ.get(setting, "").strip() or expected) != expected:
+        raise ImproperlyConfigured(f"{setting} has an unsupported value for the free-only provider configuration.")
+
+AI_FREE_VERIFICATION_FILE = os.environ.get("AI_FREE_VERIFICATION_FILE", "").strip()
+CLOUDFLARE_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+CLOUDFLARE_API_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+GROQ_ORGANIZATION_ID = os.environ.get("GROQ_ORGANIZATION_ID", "").strip()
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()

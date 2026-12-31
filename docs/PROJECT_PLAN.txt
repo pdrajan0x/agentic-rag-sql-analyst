@@ -1,6 +1,6 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 11  |  2026-12-31  |  P05 catalog and retrieval
-Current milestone   P05 verified. P06 natural-language analysis is next.
+Revision 12  |  2026-12-31  |  P06 natural-language analysis
+Current milestone   P06 verified. P07 policy retrieval is next.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
 
@@ -820,16 +820,16 @@ Pass For a supplier purchasing question, retrieve suppliers, purchase orders,
 
 P06   Add natural-language analysis
 -----------------------------------
-6.1  [TODO]  Implement fake, Cloudflare primary and Groq fallback adapters plus the
+6.1  [DONE]  Implement fake, Cloudflare primary and Groq fallback adapters plus the
      shared persistent quota ledger and free-only configuration from 02A.
      Validate structured outputs, reserve usage atomically, reconcile usage
      and test rate limits, fallback, unavailable embeddings and exhausted
      budgets. Verify free plan status before any live calls.
-6.2  [TODO]  Route the question to a known metric, exploratory SQL or clarification.
+6.2  [DONE]  Route the question to a known metric, exploratory SQL or clarification.
      Feed the model the allowed context and definitions. Map known metrics
      to reviewed SQL. Route all generated queries through P04, including
      corrected attempts. Never execute text directly from a model response.
-6.3  [TODO]  Permit one repair for a correctable schema or syntax error using a
+6.3  [DONE]  Permit one repair for a correctable schema or syntax error using a
      sanitized diagnostic. Stop on access denial, policy rejection or timeout.
      Verify numbers against returned rows before rendering. If verification
      fails, show the checked table and omit the unsupported narrative.
@@ -1364,3 +1364,89 @@ References
 https://docs.djangoproject.com/en/5.2/ref/contrib/postgres/search/
 https://developers.cloudflare.com/workers-ai/models/bge-base-en-v1.5/
 https://github.com/pgvector/pgvector-python
+
+D-008 | 2026-12-31 | P06 | Offline Ask workflow and verified free-provider controls
+The local server defaults to deterministic fake generation for synthetic
+workspaces. The production settings default to reviewed queries with live AI
+disabled. Known monthly city Net Sales questions use the reviewed P03 service
+with the workspace snapshot. Ambiguous city ranking requests offer highest
+net sales, largest increase and largest decline. Each answer and clarification
+is request-scoped. P09 owns persisted history and evidence routes.
+
+P06 IMPLEMENTED QUESTION AND PROVIDER CONTRACT
+GET and POST /ask/ use Django forms and the active membership. POST requires
+CSRF and ASK capability. HTMX swaps the result and focuses its heading or the
+invalid input. Full form submission works without JavaScript. The form accepts
+up to 500 characters. Both Ask and Reports remain available for reviewed Net
+Sales if generation is unavailable.
+
+Generated plans use only current P05 executable relations and joins. The
+server binds the snapshot on every scanned reporting relation. Every attempt
+passes the P04 SQL validator and restricted reader. A correctable column,
+grouping or database syntax failure may receive one sanitized correction.
+Access, policy, timeout and terminal provider failures end the attempt.
+Claims are checked cell-by-cell against returned values. An unsupported
+numeric claim removes the proposed finding and preserves the checked table.
+Evidence labels reviewed queries, offline fake runs, or provider/model
+attempts, and identifies the retrieval mode when the catalog is used.
+
+assistant.0001 adds shared usage reservations and account-scoped circuit
+state. Cloudflare generation and BGE Base embeddings share one UTC daily
+allowance. Groq uses conservative rolling request and token windows.
+Reservations commit before transport. Usage replaces a reservation when
+measured counts are available. Ambiguous attempts retain the estimate.
+Retry-After persists across workers. One investigation has a 15-second
+provider budget, up to three generation calls and up to one Groq fallback.
+The browser and catalog indexing command use the same Cloudflare ledger.
+
+P06 LOCAL AND LIVE CONFIGURATION
+Apply the migration with .\.venv\Scripts\python.exe manage.py migrate
+--settings=config.settings.migration. Use sync_catalog --provider fake for
+the local synthetic workflow. AI_FAKE_ENABLED controls the offline provider.
+AI_ENABLED controls live generation and embeddings. Both modes are mutually
+exclusive. Hosted environments default to reviewed queries until enabled.
+
+Live activation requires an operator to verify the dedicated account's Free
+tier and actual caps in the provider dashboard before using its key. Point
+AI_FREE_VERIFICATION_FILE to an operator-managed JSON file outside tracked
+files, such as .env.free-providers.json locally. Use a top-level cloudflare
+or groq entry with `account`, `plan`, `verified_on` (UTC YYYY-MM-DD), and
+`credential_sha256` (hex SHA-256 of the configured API key). Use plan
+`workers-free` for Cloudflare and `free` for Groq. Account IDs must match
+CLOUDFLARE_ACCOUNT_ID and GROQ_ORGANIZATION_ID. Use optional `limits` fields
+to lower the provider ceilings in 02A. Refresh the attestation within seven
+days and after a key or account-plan change. The file records the operator's
+dashboard review. Recheck the dashboards before release, live benchmarks or
+`sync_catalog --provider cloudflare`. Keep provider
+credentials and this file in ignored local or platform-managed configuration.
+
+Phase 6 verified public Free documentation and used offline fake models and
+mocked transports. Live interoperability and account-specific billing remain
+pending dashboard verification for the development accounts.
+Cloudflare and Groq model requests in this phase totaled zero.
+
+P06 UI SKILL VERIFICATION
+Codex verified project-local pick-ui-library with skills CLI 1.13.1 and the
+pinned source in skills-lock.json. The task invocation covered a labeled
+multiline question, server-side validation, ranking choices and result
+focus after an HTMX swap. Base UI Field provided the interaction reference.
+The Django implementation uses the shared field and table includes, native
+textarea and buttons, a status region, and a native evidence disclosure.
+
+P06 verification covered three paraphrases of the city decline question,
+ranking choices, denied access, bounded SQL repair, and snapshot enforcement
+through the real reader. Tiny A returned Mumbai INR 10,000 in October and
+INR 7,200 in November, a decline of INR 2,800 (28%). The fake exploratory
+question returned three completed lines in Tiny A and one in Tiny B. Mocked
+primary failure fell back to Groq once. Exhausted budgets made zero model
+calls. pytest -q passed 120 tests, including seven Chromium workflows.
+
+P06 references
+https://developers.cloudflare.com/workers-ai/platform/pricing/
+https://developers.cloudflare.com/workers-ai/models/gpt-oss-120b/
+https://developers.cloudflare.com/workers-ai/features/json-mode/
+https://console.groq.com/docs/rate-limits
+https://console.groq.com/docs/structured-outputs
+https://base-ui.com/react/components/field
+https://htmx.org/attributes/hx-sync/
+https://htmx.org/attributes/hx-disabled-elt/

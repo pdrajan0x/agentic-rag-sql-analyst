@@ -48,7 +48,7 @@
   .form-actions { @apply flex flex-wrap gap-2; }
   .field { @apply grid max-w-lg gap-1.5; }
   .field label { @apply text-sm font-medium; }
-  .field input, .field select { @apply min-h-10 w-full rounded-lg border border-divider bg-white px-3 py-2 text-base; }
+  .field input, .field select, .field textarea { @apply min-h-10 w-full rounded-lg border border-divider bg-white px-3 py-2 text-base; }
   .field [aria-invalid="true"] { @apply border-red-600; }
   .errorlist { @apply text-sm text-red-800; }
   .btn { @apply inline-flex min-h-9 w-fit cursor-pointer items-center justify-center rounded-lg border px-3 py-1.5 text-sm font-semibold disabled:cursor-wait disabled:opacity-60; }
@@ -92,6 +92,11 @@
 }
 
 @layer components {
+  .ask-form .field { @apply max-w-none; }
+  .ask-form textarea { @apply resize-y; }
+  .ask-form .form-actions { @apply items-center; }
+  .ask-pending { @apply invisible text-sm text-muted; }
+  .ask-form.htmx-request .ask-pending { @apply visible; }
   .report-fields { @apply grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-4; }
   .report-fields .form-actions { @apply col-span-full items-center; }
   .report-pending { @apply invisible text-sm text-muted; }

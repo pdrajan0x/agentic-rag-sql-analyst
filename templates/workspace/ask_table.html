@@ -1,0 +1,27 @@
+{% extends "components/table.html" %}
+{% block table_content %}
+  <thead{% if answer.metric %} class="report-table"{% endif %}>
+    <tr>
+      {% for column in answer.columns %}
+        {% if answer.metric %}
+          <th scope="col"{% if not forloop.first %} class="amount"{% endif %}>{{ column|cut:" net sales (INR)"|cut:" (INR)" }}</th>
+        {% else %}
+          <th scope="col" class="wrap-anywhere">{{ column }}</th>
+        {% endif %}
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody{% if answer.metric %} class="report-table"{% endif %}>
+    {% for row in answer_rows %}
+      <tr>
+        {% for cell in row %}
+          {% if answer.metric and forloop.first %}
+            <th scope="row" class="report-city whitespace-nowrap">{{ cell }}</th>
+          {% else %}
+            <td{% if answer.metric %} class="amount"{% endif %}>{{ cell|default_if_none:"—" }}</td>
+          {% endif %}
+        {% endfor %}
+      </tr>
+    {% endfor %}
+  </tbody>
+{% endblock %}

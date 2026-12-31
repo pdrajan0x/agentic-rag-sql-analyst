@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods, require_safe
+from django.views.decorators.http import require_http_methods
 from django.views.decorators.vary import vary_on_headers
 
 from apps.accounts.permissions import (
@@ -15,10 +15,12 @@ from apps.accounts.permissions import (
     require_capability,
 )
 from apps.analytics.metrics import NET_SALES, compare_city_net_sales
-from apps.commerce.models import Dataset
+from apps.assistant.runtime import start_broker
+from apps.assistant.workflow import investigate
+from apps.commerce.models import Dataset, Order
 
-from .forms import MemberForm
-from .sales_report import NetSalesForm, result_context
+from .forms import AskForm, MemberForm
+from .sales_report import NetSalesForm, inr, percent, result_context
 from .services import LastWorkspaceAdminError, change_membership
 
 
@@ -35,10 +37,42 @@ def workspace_context(request):
 
 
 @never_cache
+@vary_on_headers("HX-Request", "HX-History-Restore-Request")
 @login_required
-@require_safe
+@require_http_methods(["GET", "HEAD", "POST"])
 def ask(request):
-    return render(request, "workspace/ask.html", workspace_context(request))
+    context = workspace_context(request)
+    membership = context["membership"]
+    submitted = request.method == "POST"
+    if submitted:
+        require_capability(membership, Capability.ASK)
+    if context["may_ask"]:
+        dataset = Dataset.objects.filter(workspace_id=membership.workspace_id).first()
+        form = AskForm(request.POST if submitted else None)
+        earliest = None
+        if dataset:
+            earliest = Order.objects.filter(workspace_id=membership.workspace_id, placed_at__lte=dataset.snapshot).order_by(
+                "placed_at",
+            ).values_list("placed_at", flat=True).first()
+        context.update(ask_form=form, dataset=dataset, earliest_order=earliest)
+        if submitted and dataset and form.is_valid():
+            broker = start_broker(synthetic=membership.workspace.is_synthetic)
+            result = investigate(
+                user_id=request.user.pk, workspace_id=membership.workspace_id,
+                question=form.cleaned_data["question"], ranking=form.cleaned_data["ranking"], broker=broker,
+            )
+            rows = result.rows
+            if result.metric == NET_SALES:
+                rows = tuple(
+                    (city, inr(before), inr(after), inr(change, signed=True), percent(rate))
+                    for city, before, after, change, rate in rows
+                )
+            context.update(answer=result, answer_rows=rows, provider_attempts=broker.attempts)
+    is_fragment = request.headers.get("HX-Request") == "true" and (
+        request.headers.get("HX-History-Restore-Request") != "true"
+    )
+    template = "workspace/ask_panel.html" if is_fragment else "workspace/ask.html"
+    return render(request, template, context)
 
 
 @never_cache

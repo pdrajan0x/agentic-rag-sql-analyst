@@ -1,14 +1,15 @@
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.assistant.runtime import cloudflare_catalog_embedder
 from apps.catalog.embeddings import EmbeddingUnavailable, FakeEmbedder, index_catalog_embeddings
 from apps.catalog.sync import StaleCatalog, sync_catalog
 
 
 class Command(BaseCommand):
-    help = "Sync approved metadata and optionally build deterministic offline catalog embeddings."
+    help = "Sync approved metadata and optionally build catalog embeddings."
 
     def add_arguments(self, parser):
-        parser.add_argument("--provider", choices=("keyword", "fake"), default="keyword")
+        parser.add_argument("--provider", choices=("keyword", "fake", "cloudflare"), default="keyword")
         parser.add_argument("--batch-size", type=int, default=8)
         parser.add_argument("--max-batches", type=int, default=8)
 
@@ -18,9 +19,13 @@ class Command(BaseCommand):
         summary = sync_catalog()
         change = "updated" if summary.updated else "current"
         self.stdout.write(f"Catalog {change}, {summary.entries} entries, {summary.joins} joins ({summary.fingerprint}).")
-        if provider == "fake":
+        if provider != "keyword":
             try:
-                result = index_catalog_embeddings(FakeEmbedder(), batch_size=batch_size, max_batches=max_batches)
+                embedder = FakeEmbedder() if provider == "fake" else cloudflare_catalog_embedder()
+                result = index_catalog_embeddings(
+                    embedder, batch_size=batch_size, max_batches=max_batches,
+                    reserve_budget=embedder.reserve_budget if provider == "cloudflare" else None,
+                )
             except (EmbeddingUnavailable, StaleCatalog) as exc:
                 raise CommandError(str(exc)) from None
             self.stdout.write(f"{result.namespace} indexed {result.indexed}, {result.remaining} remaining.")

@@ -1,12 +1,12 @@
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 
 import sqlglot
 from sqlglot import exp
 from sqlglot.dialects.postgres import Postgres
-from sqlglot.errors import SqlglotError
+from sqlglot.errors import OptimizeError, SqlglotError
 from sqlglot.optimizer.qualify import qualify
 from sqlglot.optimizer.scope import Scope, traverse_scope
 from sqlglot.parsers.postgres import PostgresParser
@@ -33,6 +33,10 @@ SELECT_OPTIONS = {
 
 class InvalidQuery(ValueError):
     """The query is outside the exploratory SQL policy."""
+
+
+class CorrectableQuery(InvalidQuery):
+    """A straightforward read of an approved relation needs a column correction."""
 
 
 class ReportingParser(PostgresParser):
@@ -82,14 +86,14 @@ def column_origin(scope, column):
     return None
 
 
-def validate_sources(tree):
+def validate_sources(tree, allowed_relations, allow_join):
     found_relation = False
     for scope in traverse_scope(tree):
         if scope.external_columns:
             raise InvalidQuery("Correlated queries and unresolved columns are unsupported.")
         for _, source in scope.selected_sources.values():
             if isinstance(source, exp.Table):
-                if source.db != REPORTING_SCHEMA or source.name not in REPORTING_COLUMNS:
+                if source.db != REPORTING_SCHEMA or source.name not in allowed_relations:
                     raise InvalidQuery("Only approved reporting relations are available.")
                 found_relation = True
         for column in scope.columns:
@@ -103,7 +107,7 @@ def validate_sources(tree):
         for join in scope.expression.args.get("joins", []):
             on = join.args.get("on")
             if (
-                join.side not in {"", "LEFT"} or join.kind not in {"", "INNER", "OUTER"}
+                not allow_join or join.side not in {"", "LEFT"} or join.kind not in {"", "INNER", "OUTER"}
                 or join.method or join.args.get("using") or not isinstance(on, exp.EQ)
                 or not isinstance(on.left, exp.Column) or not isinstance(on.right, exp.Column)
                 or on.left.table == on.right.table or join.this.alias_or_name not in {on.left.table, on.right.table}
@@ -135,12 +139,37 @@ def validate_parameter(value):
     raise InvalidQuery("Unsupported parameter type or size.")
 
 
-def validate_query(query: str, parameters: Mapping[str, object]) -> tuple[str, dict[str, object]]:
+def _restrict_snapshot(tree, bound, snapshot):
+    validate_parameter(snapshot)
+    if type(snapshot) is not datetime:
+        raise InvalidQuery("The reporting snapshot must be a timezone-aware timestamp.")
+    name = "reporting_as_of"
+    while name in bound:
+        name += "_"
+    for table in list(tree.find_all(exp.Table)):
+        if table.db != REPORTING_SCHEMA:
+            continue
+        source = table.copy()
+        alias = source.args.get("alias")
+        source.set("alias", None)
+        time_column = "placed_at" if table.name == "order_lines" else "recorded_at"
+        restricted = exp.select(*REPORTING_COLUMNS[table.name]).from_(source).where(
+            exp.LTE(this=exp.column(time_column), expression=exp.Placeholder(this=name)),
+        )
+        table.replace(exp.Subquery(this=restricted, alias=alias))
+    bound[name] = snapshot
+
+
+def validate_query(
+    query: str, parameters: Mapping[str, object], *, allowed_relations: Collection[str] | None = None,
+    allow_join: bool = True, snapshot: datetime | None = None,
+) -> tuple[str, dict[str, object]]:
     if not isinstance(query, str) or not query.strip() or len(query) > 4096:
         raise InvalidQuery("Provide one SQL statement of at most 4096 characters.")
     if not isinstance(parameters, Mapping) or len(parameters) > 16:
         raise InvalidQuery("Provide up to 16 named parameters.")
     bound = dict(parameters)
+    approved = REPORTING_COLUMNS.keys() if allowed_relations is None else REPORTING_COLUMNS.keys() & set(allowed_relations)
     try:
         dialect = Postgres()
         statements = ReportingParser(dialect=dialect).parse(dialect.tokenize(query), query)
@@ -148,20 +177,32 @@ def validate_query(query: str, parameters: Mapping[str, object]) -> tuple[str, d
             raise InvalidQuery("Provide one SELECT statement.")
         tree = statements[0]
         validate_shape(tree)
-        tree = qualify(
-            tree, dialect="postgres", db=REPORTING_SCHEMA, schema={REPORTING_SCHEMA: REPORTING_COLUMNS},
-            expand_stars=False, quote_identifiers=False, identify=False, max_nodes=300,
-        )
-        validate_shape(tree)
-        validate_sources(tree)
         names = {placeholder.this for placeholder in tree.find_all(exp.Placeholder)}
         if names != bound.keys():
             raise InvalidQuery("Provide exactly the named parameters used in the SQL.")
         for value in bound.values():
             validate_parameter(value)
+        tables = list(tree.find_all(exp.Table))
+        simple_read = (
+            len(tables) == 1 and tables[0].name in approved
+            and not tree.find(exp.Join, exp.With, exp.Subquery, exp.Lock)
+        )
+        try:
+            tree = qualify(
+                tree, dialect="postgres", db=REPORTING_SCHEMA, schema={REPORTING_SCHEMA: REPORTING_COLUMNS},
+                expand_stars=False, quote_identifiers=False, identify=False, max_nodes=300,
+            )
+        except OptimizeError:
+            if simple_read:
+                raise CorrectableQuery("Use column names from the approved reporting relation.") from None
+            raise
+        validate_shape(tree)
+        validate_sources(tree, approved, allow_join)
         labels = tree.named_selects
         if len(labels) > 16 or len(labels) != len(set(labels)):
             raise InvalidQuery("Select up to 16 columns with unique names.")
+        if snapshot is not None:
+            _restrict_snapshot(tree, bound, snapshot)
         statement = tree.limit(ROW_LIMIT + 1).sql(
             dialect="postgres", comments=False, unsupported_level=sqlglot.ErrorLevel.RAISE,
         )

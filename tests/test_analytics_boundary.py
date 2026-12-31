@@ -3,6 +3,7 @@ import os
 import secrets
 import subprocess
 import sys
+from datetime import datetime, timezone
 from decimal import Decimal
 from time import monotonic
 from urllib.parse import urlsplit, urlunsplit
@@ -13,7 +14,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
 from apps.analytics import gateway
-from apps.analytics.gateway import AnalyticsTimeout, AnalyticsUnavailable, execute_exploratory_query
+from apps.analytics.gateway import AnalyticsRepairable, AnalyticsTimeout, AnalyticsUnavailable, execute_exploratory_query
 from apps.analytics.sql_validation import InvalidQuery, validate_query
 from deploy.database import Login, provision_reporting, provision_roles
 
@@ -212,6 +213,26 @@ def test_gateway_bounds_output_and_recovers_from_timeout(scoped_database, settin
             execute_exploratory_query(workspace_id=workspace, query=query, parameters={})
         assert 2.5 <= monotonic() - started < 8
     assert execute_exploratory_query(workspace_id=workspace, query=query, parameters={}).rows == ((4,),)
+
+
+def test_investigation_binds_snapshot_and_distinguishes_correctable_reader_errors(scoped_database, settings):
+    _, _, readers, _, _, _ = scoped_database
+    workspace = next(iter(readers))
+    settings.ANALYTICS_DATABASE_URLS = {str(workspace): readers[workspace]}
+    scope = {"workspace_id": workspace, "allowed_relations": {"order_lines"}, "allow_join": False}
+    as_of = datetime(2025, 11, 1, tzinfo=timezone.utc)
+    result = execute_exploratory_query(
+        query="SELECT COUNT(*) AS lines FROM order_lines WHERE placed_at >= :reporting_as_of",
+        parameters={"reporting_as_of": datetime(2025, 10, 1, tzinfo=timezone.utc)}, snapshot=as_of, **scope,
+    )
+    assert result.rows == ((1,),)
+
+    with pytest.raises(AnalyticsRepairable):
+        execute_exploratory_query(query="SELECT city, COUNT(*) AS lines FROM order_lines", parameters={}, snapshot=as_of, **scope)
+    fixed = execute_exploratory_query(
+        query="SELECT city, COUNT(*) AS lines FROM order_lines GROUP BY city", parameters={}, snapshot=as_of, **scope,
+    )
+    assert fixed.rows == (("Mumbai", 1),)
 
 
 def test_reader_scope_revocation_and_reassignment(scoped_database):

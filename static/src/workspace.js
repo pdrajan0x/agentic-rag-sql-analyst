@@ -11,6 +11,12 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("htmx:afterSwap", (event) => {
+  if (event.detail.target.id === "ask-panel") {
+    const panel = document.getElementById("ask-panel");
+    const target = panel?.querySelector("[aria-invalid='true'], #ask-finding");
+    target?.focus();
+    return;
+  }
   if (event.detail.target.id !== "access-panel") return;
   const invalid = document.querySelector("#access-panel [aria-invalid='true']");
   if (invalid) {

@@ -7,18 +7,5 @@
       <p>Synthetic demo data</p>
     {% endif %}
   </div>
-  {% if not membership %}
-    {% if memberships %}
-      {% url 'workspace:workspaces' as chooser %}
-      {% include "components/empty_state.html" with heading="Choose a workspace" description="Select a workspace you can access." action_url=chooser action_label="Choose workspace" %}
-    {% else %}
-      {% include "components/empty_state.html" with heading="No workspace access" description="Contact a workspace admin to request access." %}
-    {% endif %}
-  {% elif may_ask %}
-    {% url 'workspace:net_sales' as report_url %}
-    {% include "components/empty_state.html" with heading="Questions are unavailable" description="Use the manual report to compare net sales by month." action_url=report_url action_label="Open net sales report" %}
-  {% else %}
-    {% url 'workspace:net_sales' as report_url %}
-    {% include "components/empty_state.html" with heading="Viewer access" description="Your role can use standard reports." action_url=report_url action_label="Open net sales report" %}
-  {% endif %}
+  {% include "workspace/ask_panel.html" %}
 {% endblock %}

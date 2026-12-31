@@ -106,6 +106,9 @@ def index_catalog_embeddings(
             if namespace == CLOUDFLARE_NAMESPACE:
                 # Reserve outside the batch write transaction so a failed write cannot refund a call.
                 tokens = sum(len(text.encode("utf-8")) + 8 for text in inputs)
+                provider_bound = getattr(embedder, "input_bound", None)
+                if provider_bound is not None:
+                    tokens = max(tokens, provider_bound(inputs))
                 if reserve_budget(CLOUDFLARE_MODEL, tokens) is not True:
                     raise EmbeddingUnavailable("The shared free embedding budget is unavailable.")
             try:
