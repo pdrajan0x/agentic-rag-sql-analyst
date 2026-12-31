@@ -1,0 +1,83 @@
+# Railway release
+
+Use a dedicated synthetic demo on Railway's recurring Free plan. Confirm the
+workspace plan, usage, billing and hard stop before creating services. Keep
+live AI disabled until the Cloudflare and Groq accounts and free quotas have
+been verified separately. Check workspace billing again after the smoke test.
+
+## Services
+
+- Web builds the root Dockerfile from the project's GitHub repository. Run
+  one Gunicorn worker and two threads. Railway sets `PORT` and probes
+  `/ready/`. Give Web the only public domain.
+- PostgreSQL uses `pgvector/pgvector:0.8.2-pg17-bookworm` with its volume
+  mounted at `/var/lib/postgresql/data`. Keep it on private networking.
+  Configure the image's `POSTGRES_DB`, `POSTGRES_USER`, and
+  `POSTGRES_PASSWORD` in Railway variables. The image needs a listener for
+  the environment's private network. Enable Railway serverless for both
+  services and verify database wake-up before sharing the demo.
+
+Set the Web service's `SECRET_KEY` as a generated secret and `DATABASE_URL`
+as the restricted Web login on the private PostgreSQL hostname.
+Set `ALLOWED_HOSTS` to the generated hostname and `healthcheck.railway.app`.
+Set `CSRF_TRUSTED_ORIGINS` to the exact HTTPS origin. Set
+`AI_ENABLED=false` and `AI_FAKE_ENABLED=false` for the reviewed demo.
+If exploratory SQL is enabled later, set `ANALYTICS_DATABASE_URLS` to the
+JSON mapping from actual workspace IDs to their individual reader URLs.
+The web process needs neither the bootstrap nor the migration credential.
+
+## First database release
+
+Run the following using the same image in an operator context that can reach
+the private PostgreSQL service. Supply bootstrap and migration URLs to that
+context only. Use a new synthetic database and an authorized demo admin with
+an individually assigned credential. Keep passwords out of shell history and
+release output.
+
+```sh
+python -m deploy.database roles
+python manage.py migrate --settings=config.settings.migration --noinput
+python manage.py seed_demo --profile demo --seed 42 --admin "$DEMO_ADMIN"
+python manage.py verify_demo --profile demo --seed 42
+python -m deploy.database reporting
+python manage.py sync_catalog --provider keyword
+python manage.py index_documents --workspace seed-demo-42-a --provider keyword
+python manage.py check --deploy --settings=config.settings.production
+```
+
+The admin must exist before seeding. For the historical return demonstration,
+review section 3 of RET-ELEC v2 in Return policy rules and approve the
+seven-calendar-day rule for Electronics. Use the exact pinned source.
+Startup runs Gunicorn only. Repeat migrations and catalog verification
+explicitly when releasing schema changes. Do not repeat the initial import
+on each deploy.
+
+## Verify and roll back
+
+Check the inactive deployment's readiness first. On the generated HTTPS
+origin, sign in and run the Net Sales comparison, the electronics follow-up,
+and the historical approved-return comparison. Open evidence and the manual
+Net Sales report. Recheck after sleep and after one restart or redeploy.
+Record web and database memory peaks, PostgreSQL database size and actual
+volume usage. Report cold and warm request times separately. Confirm zero
+charges against Railway billing and retain at least 25% volume headroom.
+
+Before a schema release, take a PostgreSQL custom-format logical backup and
+verify its restore into a separate disposable database using the same
+PostgreSQL and pgvector versions. Keep the dump in private storage and use
+the configured operator credentials through a secure libpq service or
+environment. For a portable restore, use `pg_dump --format=custom --no-owner
+--no-privileges`, then `pg_restore --exit-on-error --no-owner --no-privileges`
+into an empty database. Reapply the least-privilege roles and reporting
+grants against the restored database before running the demo as the web
+role. Test authorized and denied workspace reads. Application rollback alone
+is suitable for a backwards-compatible schema. For an incompatible migration,
+stop writes, restore to a new database, verify, repoint the web and reader
+URLs, then redeploy the previous verified image.
+
+The HSTS preload flag stays off for the Railway-managed domain. Record the
+Django preload advisory when running the deployment check.
+
+[Railway Free plan](https://docs.railway.com/pricing/free-plan) ·
+[Private networking](https://docs.railway.com/networking/private-networking) ·
+[Deployment health checks](https://docs.railway.com/deployments/healthchecks)
