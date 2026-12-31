@@ -1,6 +1,6 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 9  |  2026-12-31  |  P03 accepted, local handover policy
-Current milestone   P03 verified. P04 is next and remains unstarted.
+Revision 10  |  2026-12-31  |  P04 database and query safety boundary
+Current milestone   P04 verified. P05 catalog and retrieval is next.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
 
@@ -20,9 +20,10 @@ Dependencies       Pin Django 5.2 LTS and compatible Python dependencies.
 P01 setup target   Python venv, locked pip install, npm ci, build static
                    assets, start PostgreSQL with pgvector, migrate, log in.
                    Actual commands and integration evidence follow in P01.
-Variables          SECRET_KEY signs Django secrets. DATABASE_URL configures
-                   the app connection. ANALYTICS_DATABASE_URL is reserved for
-                   the restricted analytics reader, introduced in P04.
+Variables          SECRET_KEY signs Django secrets. DATABASE_URL is the web
+                   login. ANALYTICS_DATABASE_URLS maps workspace IDs to
+                   distinct readers. MIGRATION_DATABASE_URL owns Django DDL.
+                   POSTGRES_ADMIN_DATABASE_URL is for bootstrap and tests.
                    Keep actual credentials in ignored .env or platform secrets.
 Free plans         Account verification pending for Cloudflare, Groq and
                    Railway. No dashboard inspection or live tests recorded.
@@ -775,20 +776,20 @@ Pass The tiny fixture returns exactly −₹2,800 and −28%. A second workspace
 
 P04   Build the database and query safety boundary
 --------------------------------------------------
-4.1  [TODO]  Separate migration privileges, Django application writes and analytics
+4.1  [DONE]  Separate migration privileges, Django application writes and analytics
      reads. Use a dedicated non-owner reader with no BYPASSRLS privilege.
      Restrict grants to approved reporting relations. Keep auth, payment
      identifiers, private text, secrets and application metadata out of scope.
-4.2  [TODO]  Enforce workspace isolation at the database layer. For a two-workspace
+4.2  [DONE]  Enforce workspace isolation at the database layer. For a two-workspace
      demo, use separately scoped reader identities or equivalent tested row
      policies. Bind scope server-side. Check actual view-owner privileges,
      row policies and connection reuse with both workspaces. Deny missing scope.
-4.3  [TODO]  Parse exploratory SQL with SQLGlot in PostgreSQL mode. Walk the entire
+4.3  [DONE]  Parse exploratory SQL with SQLGlot in PostgreSQL mode. Walk the entire
      syntax tree, including CTEs and subqueries. Allow one approved read-only
      statement and known relations, joins, columns and functions. Reject
      unknown constructs, writes, locks, SELECT INTO, catalog access, session
      changes and multi-statement input. Bind typed values separately.
-4.4  [TODO]  Execute via a single gateway in a read-only transaction. Start with a
+4.4  [DONE]  Execute via a single gateway in a read-only transaction. Start with a
      3-second statement timeout, 200 displayed rows and bounded output bytes.
      Limit joins and complexity. Reject sensitive detail even in exports.
      Log a redacted outcome and roll back on error.
@@ -1241,3 +1242,66 @@ each push locally. A fresh checkout can use this plan to initialize its
 local handover. The original guide stays available as the baseline.
 The tracked project plan and Git metadata remain the published reference.
 Historical commits are preserved. No application or phase-order changes.
+
+D-006 | 2026-12-31 | P04 | Workspace scope bound to the database login
+Use one dedicated, non-owner PostgreSQL login per workspace and a private
+mapping keyed by its role OID. The security-barrier reporting views filter
+by the original session login. The no-login view owner has explicit column
+grants on orders, order items and refunds. The server selects the reader by
+authorized workspace ID and checks that the database returns that same ID in
+its scope view. Use a fresh connection for each exploratory request. Reader
+bindings survive revocation so the same login cannot be assigned to a new
+workspace. Provision a new login for rotation.
+
+P04 LOCAL DATABASE SETUP
+These steps supersede the P01 connection and migrate commands. Use the
+dedicated project database on loopback port 55432. Preserve the existing
+volume when upgrading a checkout.
+1. In ignored .env, set POSTGRES_ADMIN_DATABASE_URL to the Compose owner
+   connection. Configure separate DATABASE_URL and MIGRATION_DATABASE_URL
+   values for dedicated web and migration logins with generated passwords.
+   All URLs target the project database. Start Compose as in P01.
+2. Run .\.venv\Scripts\python.exe -m deploy.database roles. This installs
+   pgvector, makes the migration login owner of the app schema and existing
+   app tables, and grants web DML and sequence use, including future objects
+   created by the migration role. Keep the bootstrap credential operator-only.
+3. Run .\.venv\Scripts\python.exe manage.py migrate --settings=config.settings.migration.
+   Seed Tiny using the web connection as in P02. Identify the workspace IDs.
+4. Set ANALYTICS_DATABASE_URLS to a JSON object whose string keys are those
+   workspace IDs and whose values are PostgreSQL URLs for dedicated reader
+   logins with generated passwords. Reuse the same dedicated login only
+   for the same workspace. Run .\.venv\Scripts\python.exe -m deploy.database reporting.
+   To revoke a reader, remove it from the map and rerun reporting. The
+   two provisioning commands can be rerun with the same configuration.
+5. The web service needs DATABASE_URL and ANALYTICS_DATABASE_URLS. Keep the
+   migration and bootstrap URLs out of the deployed web environment. pytest
+   uses config.settings.test with POSTGRES_ADMIN_DATABASE_URL to create and
+   remove isolated databases. The live database is used for smoke checks.
+
+P04 IMPLEMENTED QUERY CONTRACT
+The exploratory gateway is an internal service. P06 will connect it to
+authorized questions. The manual report continues through the existing
+reviewed, parameterized metric on the restricted web connection.
+Approved views are reporting.order_lines and reporting.refund_allocations.
+The latter returns successful allocations with their recorded times. An
+approved join equates line_id between those views. Name specific columns
+and bind filter values as :name placeholders. SQLGlot 30.41.0 parses and
+qualifies one PostgreSQL SELECT, checking the whole query including CTEs
+and subqueries. The allowlist limits joins, functions and other constructs.
+Read-only repeatable-read transactions use a three-second statement timeout.
+The gateway returns up to 200 rows and 32 KiB of serialized result data.
+It logs outcome, row count and duration. Unsupported SQL, incorrect scope,
+database errors and timeouts return sanitized failures.
+
+P04 verification covers real database grants, non-owner reader and view
+owner privileges, read-only defaults, alternating A/B/A results, missing
+and mismatched scope, reader revocation, SQL rejection before connection,
+bound values, redacted logging, timeout recovery and output limits.
+pytest -q passed 64 tests, including the Chromium workflows. Local role and
+reporting provisioning reruns, the migration check, Django system checks
+and Tiny seed verification passed against the existing database.
+The local Tiny workspaces use reader logins for IDs 1 and 2. The P03 HTTP
+and browser flows remain part of the regression suite.
+PostgreSQL references: https://www.postgresql.org/docs/17/sql-createview.html
+https://www.postgresql.org/docs/17/rules-privileges.html
+https://www.postgresql.org/docs/17/sql-set-transaction.html

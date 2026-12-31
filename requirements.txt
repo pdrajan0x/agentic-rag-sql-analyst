@@ -4,6 +4,7 @@ dj-database-url==3.2.0
 Faker==40.83.0
 psycopg[binary]==3.3.11
 python-dotenv==1.2.5
+sqlglot==30.41.0
 sqlparse==0.6.1
 tzdata==2026.6
 whitenoise==6.12.0

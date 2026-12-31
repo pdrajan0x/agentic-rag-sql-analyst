@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -71,10 +72,25 @@ TEMPLATES = [{
 }]
 WSGI_APPLICATION = "config.wsgi.application"
 
-database = dj_database_url.parse(required_env("DATABASE_URL"), conn_max_age=0)
-if database["ENGINE"] != "django.db.backends.postgresql":
-    raise ImproperlyConfigured("DATABASE_URL must point to PostgreSQL.")
-DATABASES = {"default": database}
+def postgres_database(name):
+    database = dj_database_url.parse(required_env(name), conn_max_age=0)
+    if database["ENGINE"] != "django.db.backends.postgresql":
+        raise ImproperlyConfigured(f"{name} must point to PostgreSQL.")
+    return database
+
+
+DATABASES = {"default": postgres_database("DATABASE_URL")}
+
+try:
+    ANALYTICS_DATABASE_URLS = json.loads(os.environ.get("ANALYTICS_DATABASE_URLS") or "{}")
+    if not isinstance(ANALYTICS_DATABASE_URLS, dict) or any(
+        not key.isascii() or not key.isdecimal() or str(int(key)) != key or int(key) < 1
+        or not isinstance(url, str) or not url.strip()
+        for key, url in ANALYTICS_DATABASE_URLS.items()
+    ):
+        raise ValueError
+except ValueError:
+    raise ImproperlyConfigured("ANALYTICS_DATABASE_URLS must map workspace IDs to connection URLs.") from None
 
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
