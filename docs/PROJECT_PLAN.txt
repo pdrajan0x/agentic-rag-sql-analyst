@@ -1,7 +1,7 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 31  |  2026-12-31  |  Railway measurements and quota fallback
-Current milestone   Public workspace deployed on Railway with live Cloudflare
-                    generation verified. Hosted CI enabled on pushes and PRs.
+Revision 32  |  2026-12-31  |  Railway release verified
+Current milestone   P11 complete. Public workspace verified on Railway.
+                    Hosted CI enabled. Live benchmarks remain opt-in.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. Railway Free and Workers Free with app quota limits.
 
@@ -930,11 +930,11 @@ P11   Deploy the two-service Railway demo
      pgvector. Test extension availability, privileges and persistence.
      Apply migrations and grants through a controlled release step. Load the
      demo profile once, then build the catalog and document index explicitly.
-11.3  [ACTIVE]  Configure production settings, allowed hosts, trusted origins, HTTPS,
+11.3  [DONE]  Configure production settings, allowed hosts, trusted origins, HTTPS,
      secure cookies, free-plan provider verification, secret storage and
      budget limits. Follow 06A. Disable DEBUG. Expose the web service only.
      Test after sleep, restart, redeployment and quota exhaustion.
-11.4  [ACTIVE]  Measure actual database and volume usage, RAM peaks, cold and warm
+11.4  [DONE]  Measure actual database and volume usage, RAM peaks, cold and warm
      response times and costs. Test backup restoration into a disposable
      environment and record a rollback procedure before changing live data.
 Pass A clean install and a restored copy both answer the demonstration
@@ -2043,3 +2043,21 @@ Test the exhausted account in the isolated ledger, including the midnight
 UTC reset in IST, reviewed monthly counts and manual report access.
 Django checks and 63 focused tests passed. The new test reproduced the
 lost reset time before the fix and verified zero calls to the provider.
+
+P11 acceptance at bf9433d
+Both Railway services deployed successfully. PostgreSQL logged
+database_bytes=22599347 and demo_created=False before opening its
+listener. The volume used 91.70 MB of 500 MB, leaving 81.66% free.
+Railway reported a memory limit of 524.288 MB per service. After the
+smoke test, usage was about USD 0.00989 with credit remaining. The
+Free account showed zero due, zero paid and a zero next invoice.
+
+Readiness passed. At 390 px, Chromium verified the public three-turn
+workflow with keyboard focus and no page overflow. Delhi led all
+declines at INR 8,700. Electronics ranked Bengaluru, Pune and Mumbai.
+Two of four eligible requests were late. The link opened RET-ELEC v2
+with the seven-day rule. The manual report also passed. These checks
+used reviewed SQL and no AI calls. Quota exhaustion was tested locally.
+The live compact SQL response and optional benchmark remain unverified.
+GitHub Actions run 52985674586 passed 210 non-browser tests, the
+offline smoke suite, the asset build and the Chromium suite.
