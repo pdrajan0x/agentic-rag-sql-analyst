@@ -39,7 +39,7 @@ TRACE_OUTCOMES = {
     "invalid response", "rejected", "embedding unavailable",
 }
 FAILURE_CATEGORIES = {
-    "invalid_question", "no_dataset", "catalog_unavailable", "evidence_unavailable", "provider_unavailable",
+    "invalid_question", "read_only", "no_dataset", "catalog_unavailable", "evidence_unavailable", "provider_unavailable",
     "plan_rejected", "sql_rejected", "sql_timeout", "sql_unavailable", "sql_correction_failed",
     "investigation_limit", "inventory_limit", "inventory_unavailable",
 }

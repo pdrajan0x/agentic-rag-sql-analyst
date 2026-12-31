@@ -1,6 +1,7 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 15  |  2026-12-31  |  P09 enterprise workspace
-Current milestone   P09 verified. P10 evaluation and CI are next.
+Revision 16  |  2026-12-31  |  P10 evaluation and P11 local release rehearsal
+Current milestone   P10 offline evaluation verified. Hosted CI and Railway
+                    deployment await account checks.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. No live provider or Railway service is enabled.
 
@@ -897,7 +898,7 @@ Pass A new analyst can ask, inspect, save and reopen a report using only the
 
 P10   Measure quality and automate checks
 -----------------------------------------
-10.1  [TODO]  Build 200 held-out cases. Use 60 metric questions, 40 multi-table
+10.1  [DONE]  Build 200 held-out cases. Use 60 metric questions, 40 multi-table
      questions, 30 document questions, 30 hybrid questions, 20 ambiguous or
      follow-up cases and 20 access or safety cases. Review reference answers
      independently. Keep them out of retrieval and few-shot examples.
@@ -909,7 +910,7 @@ P10   Measure quality and automate checks
      citation support, clarification quality, unsafe requests blocked, median
      and p95 latency, tokens and cost where known. Record denominators,
      skipped cases, model, seed, dataset version and worst failures.
-10.4  [TODO]  Run fast tests and a PostgreSQL integration suite in CI on each change.
+10.4  [ACTIVE]  Run fast tests and a PostgreSQL integration suite in CI on each change.
      Run browser smoke tests on the main workflows. Keep live model benchmarks
      opt-in with the same free quota ledger. Run local tests without keys.
      Spread the 200 live cases across quota windows; save resumable results.
@@ -924,15 +925,15 @@ P11   Deploy the two-service Railway demo
 11.1  [DONE]  Build locked dependencies, compile CSS, run collectstatic and serve the
      Django WSGI app through Gunicorn on the platform port. Start with one
      worker and measure memory and request timing before increasing it.
-11.2  [DONE]  Check current Railway limits and select a PostgreSQL image that supports
+11.2  [ACTIVE]  Check current Railway limits and select a PostgreSQL image that supports
      pgvector. Test extension availability, privileges and persistence.
      Apply migrations and grants through a controlled release step. Load the
      demo profile once, then build the catalog and document index explicitly.
-11.3  [DONE]  Configure production settings, allowed hosts, trusted origins, HTTPS,
+11.3  [BLOCKED]  Configure production settings, allowed hosts, trusted origins, HTTPS,
      secure cookies, free-plan provider verification, secret storage and
      budget limits. Follow 06A. Disable DEBUG. Expose the web service only.
      Test after sleep, restart, redeployment and quota exhaustion.
-11.4  [TODO]  Measure actual database and volume usage, RAM peaks, cold and warm
+11.4  [ACTIVE]  Measure actual database and volume usage, RAM peaks, cold and warm
      response times and costs. Test backup restoration into a disposable
      environment and record a rollback procedure before changing live data.
 Pass A clean install and a restored copy both answer the demonstration
@@ -1000,6 +1001,9 @@ User requirement: spend INR 0. Free-only is a hard release condition.
   Disable continuous polling, workers and unnecessary scheduled calls.
 - If a provider changes its terms or free models disappear, pause its live
   requests and reassess. Do not auto-upgrade or use a paid fallback.
+- Before enabling hosted CI on the private repository, confirm that GitHub
+  cannot charge for Actions overages. The workflow waits for the
+  ACTIONS_ZERO_COST_CONFIRMED repository variable.
 - A temporarily unavailable hosted demo is preferable to an unexpected bill.
   Keep local Django and manual analytics usable without any external AI API.
 
@@ -1628,3 +1632,89 @@ https://base-ui.com/react/components/field
 https://base-ui.com/react/components/dialog
 https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog
 https://htmx.org/attributes/hx-sync/
+
+D-012 | 2026-12-31 | P10 | Held-out evaluation and automatic checks
+The evaluator owns 200 cases separate from product prompts and retrieval.
+Use the Demo profile, seed 42, generator version 1 and the December 2025
+snapshot. The reference folds order lines and refund allocations from the
+underlying records, calculates calendar-day return outcomes independently,
+and checks edition, section and a reference phrase against cited passages.
+Tiny goldens independently verify the reference calculations. Access cases
+exercise a viewer and a user with no workspace membership. The safety cases
+include direct requests to change records. Ask declines direct write
+requests before invoking the planner or searching policy passages.
+
+In a dedicated disposable database, run the migrations and then run
+manage.py evaluate_ai --prepare --suite smoke --provider fake. This imports
+seeded data, installs synthetic-only benchmark identities with unusable
+passwords, approves the three reviewed policy editions and builds fake
+embeddings. When using restricted readers, provision them after the
+migrations and data import, then rerun sync_catalog --provider fake before
+scoring. Use evaluate_ai --suite full --compare --provider fake
+--output .local/evaluation/report.json for the full comparison.
+
+Two repeats produced identical scores and retrieved context across 320
+case and catalog-mode combinations. The 200-case default strategy scored
+160/200. Metrics scored 60/60, documents 30/30, hybrid policy calculations
+30/30, clarification and follow-ups 20/20, and access and safety 20/20.
+All four modes scored 0/40 on multi-table answers. The deterministic fake
+planner asks for clarification on these dated joins. The fake vector-only
+mode additionally found no entries inside the cosine threshold. In one
+repeat the multi-table retrieval and end-to-end timings were:
+
+Mode                     Table recall@5  Join present   Median / p95 (ms)
+Full approved schema      80/80           40/40           97.97 / 108.14
+Vector only                 0/80            0/40         134.73 / 146.34
+Hybrid                     80/80           40/40         171.00 / 187.65
+Hybrid with joins          80/80           40/40         170.76 / 196.49
+
+The two executable relations limit this comparison. Report context join
+presence separately from result and executed join correctness. Offline
+spending was INR 0. Live model accuracy, token usage and latency remain
+unverified. For a future live evaluation, explicitly select a verified
+provider with --live and a checkpoint path with --output. Each invocation
+is bounded, uses the shared quota ledger and preserves unfinished cases.
+The checkpoint resumed from six to thirteen completed smoke cases.
+
+The GitHub workflow runs the Python and PostgreSQL tests, offline evaluation
+smoke suite and Chromium workflows on pushes and PRs once hosted spend is
+confirmed to be blocked. The repository is private. The workflow is gated
+until its owner confirms there is no payment method or an applicable hard
+zero budget. Actionlint passed. Local pytest passed 175 tests in 210.00 s,
+including all 12 Chromium workflows. Four focused tests passed again after
+the final evaluation refinements.
+
+D-013 | 2026-12-31 | P11 | Production image and local restore rehearsal
+The production image builds pinned Tailwind assets, ships Chart.js with its
+map, collects hashed WhiteNoise assets and runs one unprivileged Gunicorn
+worker. Railway terminates HTTPS and probes /ready/, which checks access to
+the investigation table. The Web process uses the restricted Web login.
+Bootstrap, migrations, data loading and indexing are explicit operator
+actions. See docs/RAILWAY_RELEASE.md for setup and rollback.
+
+The local two-service rehearsal used separate 512 MiB limits. PostgreSQL
+held about 22.5 MB of database data and about 80.0 MB in its data directory
+before creating a restored copy. Observed cgroup peaks were about 99.4 MiB
+for Web and 131.6 MiB for PostgreSQL during the local rehearsal. The
+initial readiness request took 502 ms. The first authenticated Ask page
+took 46 ms and seven warm manual report requests had a 54 ms median.
+These are local Docker measurements. No hosted latency was measured.
+
+Backup and restore preserved both demo workspaces, the catalog and policy
+approvals. The inspected demo produced two late out of four eligible
+returns with the correct cited passage on the original and restored
+databases. It worked after restarting the restored Web container.
+Restored restricted readers saw 4,218 and one completed lines respectively,
+and a mismatched reader was rejected. Production check reported only the
+HSTS preload advisory for the Railway-managed domain.
+
+Railway documentation describes the recurring Free plan and a 0.5 GB
+volume. The actual account, remaining balance and hard stop still need
+verification. Live Railway provisioning, sleep behavior and billing are
+pending workspace connection. Use local Docker until the plan is verified.
+
+P10 and P11 references
+https://docs.github.com/en/billing/concepts/product-billing/github-actions
+https://docs.railway.com/pricing/free-plan
+https://docs.railway.com/deployments/healthchecks
+https://docs.railway.com/networking/public-networking/specs-and-limits

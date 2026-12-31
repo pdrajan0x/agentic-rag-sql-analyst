@@ -2,6 +2,7 @@ import re
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from itertools import islice
 from typing import Literal
 
@@ -22,6 +23,13 @@ MAX_CONTEXT_RELATIONS = 16
 MAX_COSINE_DISTANCE = 0.65
 RRF_CONSTANT = 60
 WORDS = re.compile(r"[^\W_]+")
+
+
+class CatalogStrategy(StrEnum):
+    FULL = "full"
+    VECTOR = "vector"
+    HYBRID = "hybrid"
+    HYBRID_JOIN = "hybrid_join"
 
 
 @dataclass(frozen=True)
@@ -63,7 +71,7 @@ class JoinClarification:
 
 @dataclass(frozen=True)
 class CatalogContext:
-    mode: Literal["hybrid", "keyword_only"]
+    mode: Literal["hybrid", "keyword_only", "vector", "full"]
     entries: tuple[CatalogRelation, ...]
     joins: tuple[JoinContext, ...]
     clarifications: tuple[JoinClarification, ...]
@@ -117,20 +125,21 @@ def _join_context(join):
     )
 
 
+def _join_records(entries, executable_only):
+    joins = CatalogJoin.objects.filter(source__in=entries, target__in=entries).select_related(
+        "source", "target",
+    ).order_by("source__key", "target__key", "pk")
+    return joins.filter(executable=True) if executable_only else joins
+
+
 def _expand_joins(selected, entries, executable_only):
     if len(selected) < 2:
         return selected, (), (), ()
 
-    join_records = (
-        CatalogJoin.objects.filter(source__in=entries, target__in=entries)
-        .select_related("source", "target").order_by("source__key", "target__key", "pk")
-    )
-    if executable_only:
-        join_records = join_records.filter(executable=True)
     graph = nx.Graph()
     graph.add_nodes_from(selected)
     edges = {}
-    for join in join_records:
+    for join in _join_records(entries, executable_only):
         # Represent join records as nodes so distinct key pairs can compete between the same relations.
         edge = _join_context(join)
         edges[join.pk] = edge
@@ -173,6 +182,7 @@ def retrieve_ranked_context(
     seeds: Sequence[str] = (),
     limit: int = 4,
     executable_only: bool = False,
+    strategy: CatalogStrategy = CatalogStrategy.HYBRID_JOIN,
 ) -> CatalogContext:
     """Rank approved entries from a verified catalog using an optional validated query vector."""
     if not 1 <= limit <= MAX_SEEDS or len(seeds) > limit:
@@ -184,13 +194,27 @@ def retrieve_ranked_context(
         known_seeds = set(entries.filter(key__in=seeds).values_list("key", flat=True))
         if known_seeds != set(seeds):
             raise ValueError("Catalog seeds must be current, approved relation names.")
-    keyword_keys = _keyword_keys(question, entries)
-    embedding_keys = _embedding_keys(entries, namespace, query_vector)
-    selected = tuple(dict.fromkeys((*seeds, *_fused_keys(keyword_keys, embedding_keys))))[:limit]
-    keys, joins, clarifications, unconnected = _expand_joins(selected, entries, executable_only)
+    if strategy == CatalogStrategy.FULL:
+        selected = tuple(entries.order_by("key").values_list("key", flat=True))
+        mode = "full"
+    else:
+        embedding_keys = _embedding_keys(entries, namespace, query_vector)
+        if strategy == CatalogStrategy.VECTOR:
+            selected = tuple(dict.fromkeys((*seeds, *embedding_keys)))[:limit]
+            mode = "vector"
+        else:
+            keyword_keys = _keyword_keys(question, entries)
+            selected = tuple(dict.fromkeys((*seeds, *_fused_keys(keyword_keys, embedding_keys))))[:limit]
+            mode = "hybrid" if embedding_keys else "keyword_only"
+    if strategy == CatalogStrategy.HYBRID_JOIN:
+        keys, joins, clarifications, unconnected = _expand_joins(selected, entries, executable_only)
+    else:
+        keys = selected
+        joins = tuple(map(_join_context, _join_records(entries.filter(key__in=keys), executable_only)))
+        clarifications, unconnected = (), ()
     by_key = entries.in_bulk(keys, field_name="key")
     return CatalogContext(
-        mode="hybrid" if embedding_keys else "keyword_only",
+        mode=mode,
         entries=tuple(
             CatalogRelation(
                 entry.key, entry.title, entry.section, entry.description, entry.grain, tuple(entry.aliases),

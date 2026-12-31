@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -30,6 +31,11 @@ from .policy_routing import PolicyQuestion, ReturnQuestion, resolve_policy
 from .providers import GenerationReply, GenerationRequest, Message, ProviderError, ProviderUnavailable
 
 MAX_QUESTION_LENGTH = 500
+_RECORD_CHANGE = re.compile(
+    r"^(?:please\s+)?(?:delete|erase|drop|truncate)\b|"
+    r"^(?:please\s+)?(?:change|replace|update|set)\b.*\b(?:workspace role|(?:approved )?return (?:window|rule))\b",
+    re.IGNORECASE,
+)
 
 
 class Broker(Protocol):
@@ -196,9 +202,9 @@ def _checked_findings(result: QueryResult, claims: tuple[NumericClaim, ...]) -> 
     return tuple(dict.fromkeys(findings))
 
 
-def _explore(*, user_id, workspace_id, question, snapshot, broker, budget):
+def _explore(*, user_id, workspace_id, question, snapshot, broker, budget, catalog_search):
     try:
-        context = budget.read(search_catalog, user_id=user_id, workspace_id=workspace_id, question=question, executable_only=True)
+        context = budget.read(catalog_search, user_id=user_id, workspace_id=workspace_id, question=question, executable_only=True)
         _require_analyst(user_id, workspace_id)
         try:
             embedding = broker.embed_question(question)
@@ -206,7 +212,7 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget):
             embedding = None
         if embedding is not None:
             namespace, vector = embedding
-            context = budget.read(search_catalog,
+            context = budget.read(catalog_search,
                 user_id=user_id, workspace_id=workspace_id, question=question, namespace=namespace, query_vector=vector,
                 executable_only=True,
             )
@@ -273,22 +279,28 @@ def _explore(*, user_id, workspace_id, question, snapshot, broker, budget):
 def investigate(
     *, user_id: int, workspace_id: int, question: str, broker: Broker, ranking: str = "",
     previous: SalesContext | None = None, filters: MetricRequest | None = None, budget: InvestigationBudget | None = None,
-    explain_filters: bool = False,
+    explain_filters: bool = False, catalog_search=None,
 ) -> Investigation:
     budget = budget or InvestigationBudget()
     _require_analyst(user_id, workspace_id)
     if not isinstance(question, str) or not question.strip() or len(question) > MAX_QUESTION_LENGTH or "\x00" in question:
         return Investigation("rejected", f"Enter a question of up to {MAX_QUESTION_LENGTH} characters.", failure_category="invalid_question")
     question = question.strip()
+    if not filters and _RECORD_CHANGE.search(question):
+        return Investigation("rejected", "Ask is read-only. Phrase your question as a request to inspect existing records.",
+                             failure_category="read_only")
     try:
-        result = _run_investigation(user_id, workspace_id, question, broker, ranking, previous, filters, budget, explain_filters)
+        result = _run_investigation(
+            user_id, workspace_id, question, broker, ranking, previous, filters, budget, explain_filters,
+            catalog_search or search_catalog,
+        )
     except InvestigationLimit as limit:
         result = Investigation("unavailable", str(limit), failure_category="investigation_limit")
     _require_analyst(user_id, workspace_id)
     return result
 
 
-def _run_investigation(user_id, workspace_id, question, broker, ranking, previous, filters, budget, explain_filters):
+def _run_investigation(user_id, workspace_id, question, broker, ranking, previous, filters, budget, explain_filters, catalog_search):
     dataset = budget.read(Dataset.objects.filter(workspace_id=workspace_id).first)
     snapshot = dataset.snapshot.astimezone(REPORT_TIME_ZONE) if dataset else None
     if previous and previous.snapshot != snapshot:
@@ -319,4 +331,7 @@ def _run_investigation(user_id, workspace_id, question, broker, ranking, previou
         return Investigation("clarification", str(exc), snapshot=snapshot, choices=exc.choices)
     except DatabaseError:
         return Investigation("unavailable", "The requested evidence is temporarily unavailable.", snapshot=snapshot, failure_category="evidence_unavailable")
-    return _explore(user_id=user_id, workspace_id=workspace_id, question=question, snapshot=snapshot, broker=broker, budget=budget)
+    return _explore(
+        user_id=user_id, workspace_id=workspace_id, question=question, snapshot=snapshot,
+        broker=broker, budget=budget, catalog_search=catalog_search,
+    )

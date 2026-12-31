@@ -9,7 +9,7 @@ from apps.accounts.permissions import Capability, require_capability
 
 from .embeddings import EMBEDDING_NAMESPACES, EmbeddingUnavailable, checked_vector
 from .glossary import METRICS, GlossaryMetric, ReviewedExample, reviewed_examples
-from .retrieval import CatalogContext, retrieve_ranked_context
+from .retrieval import CatalogContext, CatalogStrategy, retrieve_ranked_context
 from .sync import require_current_snapshot
 
 
@@ -26,6 +26,7 @@ class QuestionContext:
 def search_catalog(
     *, user_id: int, workspace_id: int, question: str, namespace: str | None = None,
     query_vector: Sequence[float] | None = None, seeds: Sequence[str] = (), executable_only: bool = False,
+    strategy: CatalogStrategy = CatalogStrategy.HYBRID_JOIN,
 ) -> QuestionContext:
     membership = Membership.objects.filter(user_id=user_id, workspace_id=workspace_id).first()
     require_capability(membership, Capability.ASK)
@@ -38,10 +39,13 @@ def search_catalog(
             pass
     ranked = retrieve_ranked_context(
         question, namespace=namespace if vector is not None else None, query_vector=vector,
-        seeds=seeds, executable_only=executable_only,
+        seeds=seeds, executable_only=executable_only, strategy=strategy,
     )
     keys = {entry.key for entry in ranked.entries}
     effective_on = localdate()
     metrics = tuple(metric for metric in METRICS if metric.effective_from <= effective_on and keys.intersection(metric.entry_keys))
     examples = tuple(example for example in reviewed_examples(snapshot, effective_on=effective_on) if keys.issuperset(example.entry_keys))
-    return QuestionContext(snapshot.fingerprint, namespace if ranked.mode == "hybrid" else None, ranked, metrics, examples)
+    return QuestionContext(
+        snapshot.fingerprint, namespace if vector is not None and ranked.mode in {"hybrid", "vector"} else None,
+        ranked, metrics, examples,
+    )
