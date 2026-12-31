@@ -1,9 +1,49 @@
+from unittest.mock import Mock
+
 import pytest
+from django.db import OperationalError
 from django.test import Client
 from django.urls import reverse
 
 from apps.accounts.models import Membership
+from apps.assistant.models import InvestigationRun
 from apps.commerce.demo.service import seed_profile
+
+
+@pytest.mark.django_db
+def test_sleeping_database_connects_before_ask_runs_once(settings, client, monkeypatch):
+    datasets, _ = seed_profile("tiny", 42)
+    settings.PUBLIC_WORKSPACE = datasets[0].workspace.slug
+    settings.ROOT_URLCONF = "config.urls"
+    database = Mock()
+    database.ensure_connection.side_effect = [OperationalError(), OperationalError(), None]
+    waits = []
+    monkeypatch.setattr("apps.accounts.public.connection", database)
+    monkeypatch.setattr("apps.accounts.public.sleep", waits.append)
+
+    response = client.post("/ask/", {"question": "List all the cities"})
+
+    assert response.status_code == 200 and b"Mumbai" in response.content
+    assert waits == [0.5, 1]
+    assert InvestigationRun.objects.count() == 1
+
+
+def test_database_outage_returns_bounded_retry_without_starting_session(settings, client, monkeypatch):
+    settings.PUBLIC_WORKSPACE = "seed-tiny-42-a"
+    settings.ROOT_URLCONF = "config.urls"
+    database = Mock()
+    database.ensure_connection.side_effect = OperationalError("private connection details")
+    waits = []
+    monkeypatch.setattr("apps.accounts.public.connection", database)
+    monkeypatch.setattr("apps.accounts.public.sleep", waits.append)
+
+    response = client.get("/overview/")
+
+    assert response.status_code == 503 and response["Retry-After"] == "5"
+    assert "no-store" in response["Cache-Control"]
+    assert settings.SESSION_COOKIE_NAME not in response.cookies
+    assert b"private" not in response.content
+    assert waits == [0.5, 1, 2, 3]
 
 
 @pytest.mark.django_db
@@ -12,6 +52,7 @@ def test_published_workspace_is_session_private_and_supports_composite_questions
     settings.PUBLIC_WORKSPACE = datasets[0].workspace.slug
     settings.ROOT_URLCONF = "config.urls"
     assert client.get("/login/").url == "/overview/"
+    assert client.get("/admin/").status_code == 404
     for page in ("overview", "ask", "schema", "sql_query", "saved_reports", "run_history"):
         response = client.get(reverse("workspace:" + page))
         assert response.status_code == 200

@@ -1,7 +1,7 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 24  |  2026-12-31  |  SQL workbench and analysis sources
+Revision 25  |  2026-12-31  |  Hosted tests and public workspace reliability
 Current milestone   Public workspace deployed on Railway with live Cloudflare
-                    generation verified. Hosted CI is pending.
+                    generation verified. Hosted CI enabled on pushes and PRs.
 Scope               P00-P11 core release. P12 post-release extensions.
 Spending ceiling    INR 0. Railway Free and Workers Free with app quota limits.
 
@@ -1893,3 +1893,26 @@ The asset build and Django checks passed. All 41 focused tests passed,
 including Chromium and all eight examples on a restricted PostgreSQL reader.
 Separate public browser checks covered first entry, dismissal, internal
 navigation, reload, query results, draft restoration and mobile layouts.
+
+D-019 | 2026-12-31 | P10-P12 | Hosted tests and public workspace reliability
+The owner confirmed that Actions should run until the free allowance stops
+usage. Enabled ACTIONS_ZERO_COST_CONFIRMED without changing billing settings.
+GitHub run 52976208959 passed 182 tests and exposed a missing admin namespace
+in the fixture routes. Restore Django admin only in config.role_test_urls.
+The public URL test requires HTTP 404 on /admin/.
+
+On the first public Ask request after sleep, Gunicorn returned HTTP 500
+at 13:53:35 UTC. PostgreSQL opened the network listener at 13:53:38 UTC.
+The next request succeeded. Retry only the initial database connection
+before workspace lookup, session changes or analysis. Allow up to four
+retries within an eight-second start window. Each connection still has
+its own timeout. Return an uncached 503 and Retry-After on persistent failure.
+
+After checking pick-ui-library for inline status text, keep the existing
+Django Analysis details include for HTMX and full page responses. The skill
+has no dedicated component for static status text. Distinguish invalid
+replies, rejected requests, quota and rate limits, provider pauses and
+availability. Show the retry time to the second. A successful fallback
+shows the model that responded. Provider limits and SQL checks are unchanged.
+The simulated Cloudflare truncation recorded 443 input and 512 output
+tokens and displayed Invalid AI response without exposing partial output.

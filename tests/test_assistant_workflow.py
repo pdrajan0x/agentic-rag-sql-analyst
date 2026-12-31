@@ -1,6 +1,5 @@
 import json
 from decimal import Decimal
-from types import SimpleNamespace
 
 import pytest
 from django.core.exceptions import PermissionDenied
@@ -11,7 +10,6 @@ from apps.analytics.sql_validation import validate_query
 from apps.assistant import workflow
 from apps.assistant.providers import GenerationReply, ProviderRejected, ProviderUnavailable
 from apps.assistant.runtime import Broker
-from apps.catalog.services import QuestionContext
 from apps.commerce.demo.goldens import RANKED_ALL, RANKED_ELECTRONICS
 from apps.commerce.demo.profiles import SNAPSHOT
 from apps.commerce.demo.scenarios import create_references, seed_primary
@@ -88,21 +86,6 @@ def test_filters_and_ranking_clarification(dataset_workspace):
     partial = ask(dataset_workspace, "Which city had the highest net sales this quarter?", broker)
     assert partial.status == "clarification"
     assert not broker.requests and not broker.embeddings
-
-
-@pytest.fixture
-def order_catalog(monkeypatch):
-    def catalog(**kwargs):
-        assert kwargs["executable_only"]
-        entry = SimpleNamespace(
-            key="order_lines", reporting_name="reporting.order_lines",
-            columns=({"reporting_name": "city"}, {"reporting_name": "order_status"}, {"reporting_name": ""}),
-        )
-        return QuestionContext(
-            "f" * 64, None, SimpleNamespace(entries=(entry,), joins=(), mode="keyword_only", clarifications=()), (), (),
-        )
-
-    monkeypatch.setattr(workflow, "search_catalog", catalog)
 
 
 def test_one_correctable_read_then_evidence_derived_findings(dataset_workspace, order_catalog, monkeypatch):

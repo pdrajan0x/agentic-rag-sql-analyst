@@ -61,23 +61,46 @@ def _filter_editor(dataset, sales, data=None):
     })
 
 
+AI_FAILURE_LABELS = {
+    "invalid response": "Invalid AI response",
+    "rejected": "AI request rejected",
+    "quota": "Free AI quota reached",
+    "quota unavailable": "AI quota check unavailable",
+    "rate limited": "AI rate limit reached",
+    "circuit": "AI provider temporarily paused",
+    "embedding unavailable": "AI search unavailable",
+}
+
+
+def _ai_source(attempts):
+    if not attempts:
+        return "No AI call"
+
+    search_completed = False
+    model = failure = ""
+    for attempt in attempts:
+        if attempt.outcome != "completed":
+            # An unconfigured fallback must not mask the primary provider's reason.
+            failure = AI_FAILURE_LABELS.get(attempt.outcome, failure or "AI provider unavailable")
+        elif attempt.model == CLOUDFLARE_EMBEDDING_MODEL:
+            search_completed = True
+        else:
+            failure = ""
+            model = "Offline test model" if attempt.provider == "fake" else (
+                f"Live AI · {attempt.provider.title()} · {attempt.model}"
+            )
+
+    if search_completed and not model:
+        model = "AI search completed" if failure else "AI search only"
+    return " · ".join(filter(None, (model, failure)))
+
+
 def _analysis_sources(attempts, steps):
-    completed = [a for a in attempts if a.outcome == "completed"]
-    generation = [a for a in completed if a.model != CLOUDFLARE_EMBEDDING_MODEL]
-    if generation:
-        last = generation[-1]
-        model = "Offline test model" if last.provider == "fake" else f"Live AI · {last.provider.title()} · {last.model}"
-    elif completed:
-        model = "AI search only"
-    elif attempts:
-        model = "No AI response"
-    else:
-        model = "No AI call"
     reads = sum(
         1 for step in steps if not step.get("failed") and step.get("database")
         and (step.get("statements") or step["label"] == "Validate and execute reporting SQL")
     )
-    return {"model": model, "reads": reads, "database": any(step.get("database") for step in steps)}
+    return {"model": _ai_source(attempts), "reads": reads, "database": any(step.get("database") for step in steps)}
 
 
 def _context_token(record):

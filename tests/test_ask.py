@@ -3,10 +3,17 @@ from datetime import timedelta
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.models import Membership
+from apps.assistant.providers import (
+    CLOUDFLARE_EMBEDDING_MODEL, CLOUDFLARE_GENERATION_MODEL, GROQ_GENERATION_MODEL, CloudflareProvider,
+)
+from apps.assistant.quota import open_circuit
+from apps.assistant.runtime import Attempt, Broker, ProviderSlot, VerifiedAccount
 from apps.commerce.demo.service import seed_profile
 from apps.commerce.models import Order
+from apps.workspace.views import _analysis_sources
 
 
 QUESTION = "Which cities had the biggest decline in net sales in November 2025 versus October 2025?"
@@ -63,19 +70,75 @@ def test_ranking_clarification_and_outage_fallback(demo, ask_workspace, client, 
     assert client.get(reverse("workspace:net_sales")).status_code == 200
 
 
-def test_answer_source_distinguishes_generation_search_and_unavailable():
-    from apps.assistant.quota import CLOUDFLARE_EMBEDDING_MODEL, CLOUDFLARE_GENERATION_MODEL
-    from apps.assistant.runtime import Attempt
-    from apps.workspace.views import _analysis_sources
-
+def test_answer_source_distinguishes_generation_search_and_fallback():
     search = Attempt("cloudflare", CLOUDFLARE_EMBEDDING_MODEL, "completed")
+    missed = Attempt("cloudflare", CLOUDFLARE_EMBEDDING_MODEL, "embedding unavailable")
     success = Attempt("cloudflare", CLOUDFLARE_GENERATION_MODEL, "completed")
-    failure = Attempt("cloudflare", CLOUDFLARE_GENERATION_MODEL, "unavailable")
+    failure = Attempt("cloudflare", CLOUDFLARE_GENERATION_MODEL, "invalid response")
+    limited = Attempt("cloudflare", CLOUDFLARE_GENERATION_MODEL, "rate limited")
+    fallback = Attempt("groq", GROQ_GENERATION_MODEL, "completed")
     fake = Attempt("fake", "fake:analysis:v1", "completed")
+    assert _analysis_sources([], [])["model"] == "No AI call"
     assert _analysis_sources([search], [])["model"] == "AI search only"
+    assert _analysis_sources([missed], [])["model"] == "AI search unavailable"
     assert _analysis_sources([search, success], [])["model"].startswith("Live AI")
-    assert _analysis_sources([failure], [])["model"] == "No AI response"
+    assert _analysis_sources([search, failure], [])["model"] == "AI search completed · Invalid AI response"
+    assert _analysis_sources([limited, fallback], [])["model"] == f"Live AI · Groq · {GROQ_GENERATION_MODEL}"
+    assert _analysis_sources([success, failure], [])["model"].endswith(" · Invalid AI response")
     assert _analysis_sources([fake], [])["model"] == "Offline test model"
+
+
+@pytest.mark.parametrize("outcome, label", [
+    ("invalid response", "Invalid AI response"),
+    ("rejected", "AI request rejected"),
+    ("quota", "Free AI quota reached"),
+    ("quota unavailable", "AI quota check unavailable"),
+    ("rate limited", "AI rate limit reached"),
+    ("circuit", "AI provider temporarily paused"),
+    ("unavailable", "AI provider unavailable"),
+])
+def test_disabled_fallback_preserves_provider_status(outcome, label):
+    primary = Attempt("cloudflare", CLOUDFLARE_GENERATION_MODEL, outcome)
+    disabled = Attempt("groq", GROQ_GENERATION_MODEL, "unavailable")
+    assert _analysis_sources([primary, disabled], [])["model"] == label
+
+
+@pytest.mark.django_db(transaction=True)
+def test_ask_reports_truncated_cloudflare_reply(demo, ask_workspace, order_catalog, client, monkeypatch):
+    def truncated_reply(*args, **kwargs):
+        return {
+            "choices": [{"finish_reason": "length", "message": {"content": "partial-plan"}}],
+            "usage": {"prompt_tokens": 443, "completion_tokens": 512},
+        }
+
+    account = "a" * 32
+    provider = CloudflareProvider(account, "test-key", free_verified=True, transport=truncated_reply)
+    broker = Broker((ProviderSlot(provider, VerifiedAccount(account)),))
+    monkeypatch.setattr("apps.workspace.views.start_broker", lambda **kwargs: broker)
+    route = select_ask_workspace(client, demo[1], ask_workspace)
+    response = client.post(route, {"question": "How many order lines are there?"}, HTTP_HX_REQUEST="true")
+    assert response.context["answer"].status == "rejected"
+    assert broker.attempts == [Attempt("cloudflare", CLOUDFLARE_GENERATION_MODEL, "invalid response", 443, 512)]
+    assert b"Invalid AI response" in response.content
+    assert b"No AI response" not in response.content and b"partial-plan" not in response.content
+
+
+@pytest.mark.django_db(transaction=True)
+def test_ask_shows_provider_pause_and_retry_time(demo, ask_workspace, order_catalog, client, monkeypatch):
+    def blocked(*args, **kwargs):
+        pytest.fail("A paused provider received a request.")
+
+    account = "b" * 32
+    reset = open_circuit("cloudflare", account, 120)
+    provider = CloudflareProvider(account, "test-key", free_verified=True, transport=blocked)
+    broker = Broker((ProviderSlot(provider, VerifiedAccount(account)),))
+    monkeypatch.setattr("apps.workspace.views.start_broker", lambda **kwargs: broker)
+    route = select_ask_workspace(client, demo[1], ask_workspace)
+    response = client.post(route, {"question": "How many order lines are there?"})
+    assert response.context["answer"].reset_at == reset
+    assert b"AI provider temporarily paused" in response.content
+    assert b"Try again after" in response.content and b"quota window" not in response.content
+    assert f"{timezone.localtime(reset):%H:%M:%S} IST." in response.content.decode()
 
 
 def test_greeting_has_no_empty_evidence(demo, ask_workspace, client):
