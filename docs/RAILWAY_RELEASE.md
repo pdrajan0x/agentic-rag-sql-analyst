@@ -128,10 +128,31 @@ on each deploy.
 
 ## Verify and roll back
 
-Check the inactive deployment's readiness first. On the generated HTTPS
-origin, sign in and run the Net Sales comparison, the electronics follow-up,
-and the historical approved-return comparison. Open evidence and the manual
-Net Sales report. Recheck after sleep and after one restart or redeploy.
+Before a joint rollout, check `/ready/` and confirm both services are awake.
+Watch the PostgreSQL deployment transition before sending traffic to Web.
+If two database instances appear active on the same volume, suspend smoke
+requests and investigate deployment status and logs before proceeding.
+
+For the automated setup, check the latest PostgreSQL release in the logs.
+
+```sh
+railway logs -s analyst-postgres --lines 100 --filter "Database release complete"
+railway volume list --json
+railway metrics -s analyst-postgres --memory --volume --since 1d --raw --json
+railway metrics -s agentic-rag-sql-analyst --memory --since 1d --raw --json
+```
+
+Record `database_bytes` from the release log. This measures the application
+database at startup. Use the volume reading for capacity planning because
+it also includes WAL and other cluster files. Expect `demo_created=False`
+on a restart of an initialized volume. Confirm the final server is ready
+after the temporary migration server shuts down.
+
+On the public HTTPS origin, check `/ready/` and open `/overview/`. Run the
+Net Sales comparison, the electronics follow-up and the historical approved
+return comparison. Open evidence and the manual Net Sales report. Recheck
+after sleep and after one restart or redeploy. Test AI quota exhaustion
+using the isolated PostgreSQL test ledger without consuming live quota.
 Record web and database memory peaks, PostgreSQL database size and actual
 volume usage. Report cold and warm request times separately. Confirm zero
 charges against Railway billing and retain at least 25% volume headroom.

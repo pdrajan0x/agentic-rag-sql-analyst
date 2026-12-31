@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 30  |  2026-12-31  |  Checked city lists and compact SQL plans
+Revision 31  |  2026-12-31  |  Railway measurements and quota fallback
 Current milestone   Public workspace deployed on Railway with live Cloudflare
                     generation verified. Hosted CI enabled on pushes and PRs.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -2018,3 +2018,28 @@ an explicit JSON example. Null SQL requests clarification. Preserve the
 full legacy plan decoder for the offline provider and evidence tests.
 Reject missing, duplicate and extra keys. Apply identical binding and
 SQL validation to either format.
+
+D-026 | 2026-12-31 | P11 | Database footprint and quota fallback
+At b6bbc2a both Railway services succeeded and Actions run 52984302846
+passed. Warm Ask requests took 519, 573 and 560 ms. The electronics
+declines and returns question used two reporting steps in 120.68 ms
+without AI. The standard Net Sales report showed Delhi down INR 8,700.
+Railway reported an active Free subscription, available credit, zero due
+and no default payment method. The 24-hour samples peaked at 0.3214 GB
+for Web and 0.1566 GB for PostgreSQL. The volume used 91.70 MB of 500 MB.
+
+Log pg_database_size(current_database()) in bytes at database release
+alongside the demo creation flag. These values need no public diagnostic
+endpoint or extra database login. A disposable 512 MiB container retained
+2,730 orders across a restart. The second release reported 21,911,219
+bytes, matching a direct query, and skipped the import. For the previous
+restore rehearsal and cold start see D-013 and D-020.
+
+Invoked the verified pick-ui-library skill for retry guidance. Its list
+has no dedicated inline text component. Reuse the existing Django and
+HTMX retry paragraph. Preserve the provider reset time when an optional
+city check hits its limit and label the retry as applying to AI only.
+Test the exhausted account in the isolated ledger, including the midnight
+UTC reset in IST, reviewed monthly counts and manual report access.
+Django checks and 63 focused tests passed. The new test reproduced the
+lost reset time before the fix and verified zero calls to the provider.

@@ -83,7 +83,8 @@ def main():
         sync_catalog()
         if created:
             connection.execute("ANALYZE")
-    print("Database release complete.")
+        size_bytes, = connection.execute("SELECT pg_database_size(current_database())").fetchone()
+    print(f"Database release complete. database_bytes={size_bytes} demo_created={created}")
 
 
 if __name__ == "__main__":

@@ -73,7 +73,9 @@
           {% include "workspace/return_comparison.html" with report=answer.return_comparison %}
         {% endif %}
         {% if answer.truncated %}<p class="report-meta">The result reached the display limit.</p>{% endif %}
-        {% if answer.reset_at %}<p class="report-meta">Try again after {{ answer.reset_at|date:"j F Y, H:i:s" }} IST.</p>{% endif %}
+        {% if answer.reset_at %}
+          <p class="report-meta">{% if answer.status == "answered" %}Retry the AI check{% else %}Try again{% endif %} after {{ answer.reset_at|date:"j F Y, H:i:s" }} IST.</p>
+        {% endif %}
         {% if answer.status == 'unavailable' or answer.status == 'rejected' %}
           <a class="btn btn-secondary" href="{{ report_url }}">Open net sales report</a>
         {% endif %}

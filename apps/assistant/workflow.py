@@ -437,7 +437,7 @@ def _verify_city_list(report, months, *, broker, budget, **scope):
         query_parameters=proposal.query_parameters,
         sql_template=proposal.sql_template, query_duration_ms=proposal.query_duration_ms,
         schema_source_ids=proposal.schema_source_ids, retrieval_mode=proposal.retrieval_mode,
-        failure_category=proposal.failure_category,
+        failure_category=proposal.failure_category, reset_at=proposal.reset_at,
     )
 
 

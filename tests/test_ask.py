@@ -12,7 +12,7 @@ from apps.analytics.sql_validation import validate_query
 from apps.assistant.providers import (
     CLOUDFLARE_EMBEDDING_MODEL, CLOUDFLARE_GENERATION_MODEL, GROQ_GENERATION_MODEL, CloudflareProvider,
 )
-from apps.assistant.quota import open_circuit
+from apps.assistant.quota import QuotaLimits, open_circuit, reserve
 from apps.assistant.runtime import Attempt, Broker, ProviderSlot, VerifiedAccount
 from apps.commerce.demo.service import seed_profile
 from apps.commerce.models import Order
@@ -172,6 +172,33 @@ def test_monthly_ai_sql_and_independent_order_check(demo, ask_workspace, order_c
     assert "SELECT DISTINCT city" in trace["generated_sql"] and "start_1" not in trace["generated_sql"]
     evidence = client.get(reverse("workspace:run_evidence", args=[run.pk]))
     assert b"AI-generated SQL" in evidence.content and b"start_1" not in evidence.content
+
+
+@pytest.mark.django_db(transaction=True)
+def test_exhausted_ai_budget_preserves_reports_and_retry_time(demo, ask_workspace, order_catalog, client, monkeypatch):
+    def blocked(*args, **kwargs):
+        pytest.fail("A provider request escaped the exhausted budget.")
+
+    account = "d" * 32
+    provider = CloudflareProvider(account, "test-key", free_verified=True, transport=blocked)
+    monkeypatch.setattr("apps.assistant.quota._now", lambda: datetime(2026, 12, 31, 23, 59, tzinfo=UTC))
+    verified = VerifiedAccount(account, QuotaLimits(neurons_per_day=1000))
+    reserve("cloudflare", account, CLOUDFLARE_GENERATION_MODEL, 10000, 10000, limits=verified.limits)
+    broker = Broker((ProviderSlot(provider, verified),))
+    monkeypatch.setattr("apps.workspace.views.start_broker", lambda **kwargs: broker)
+    route = select_ask_workspace(client, demo[1], ask_workspace)
+    response = client.post(route, {"question": "List all the cities in 2025 oct and 2025 nov"}, HTTP_HX_REQUEST="true")
+    answer = response.context["answer"]
+    assert answer.status == "answered" and answer.rows == (("Mumbai", 1, 2),)
+    assert b"Free AI quota reached" in response.content and b"Showing the reviewed report" in response.content
+    assert answer.reset_at == datetime(2027, 1, 1, tzinfo=UTC)
+    assert b"Retry the AI check after 1 January 2027, 05:30:00 IST" in response.content
+    assert response.context["investigation_run"].technical_trace.details["sql_executions"] == 1
+
+    report = client.get(reverse("workspace:net_sales"))
+    assert report.status_code == 200 and b"7,200" in report.content
+    assert broker.generation_calls == 0
+    assert broker.attempts == [Attempt("cloudflare", CLOUDFLARE_GENERATION_MODEL, "quota")]
 
 
 @pytest.mark.django_db(transaction=True)
