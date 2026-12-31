@@ -1,8 +1,11 @@
-from datetime import date, timedelta
+import json
+from datetime import UTC, date, datetime, timedelta
 from hashlib import sha256
+from io import StringIO
 from time import monotonic
 
 import pytest
+from django.core.management import call_command
 from django.utils import timezone
 
 from apps.assistant.models import QuotaAccount, QuotaReservation
@@ -117,6 +120,36 @@ def test_verified_configuration_binds_plan_account_date_and_credential(settings,
     assert start_broker(synthetic=True).embed_question("sales") is None
     with pytest.raises(BrokerUnavailable):
         start_broker(synthetic=True).generate(REQUEST)
+
+
+def test_cloudflare_verification_command_enables_the_configured_token_without_exposing_it(settings, tmp_path):
+    settings.AI_ENABLED = True
+    settings.CLOUDFLARE_ACCOUNT_ID = "a" * 32
+    settings.CLOUDFLARE_API_TOKEN = "dummy-cloudflare"
+    today = datetime.now(UTC).date()
+    stdout = StringIO()
+    call_command("cloudflare_verification", "--verified-on", today.isoformat(), stdout=stdout)
+    payload = stdout.getvalue()
+    assert settings.CLOUDFLARE_API_TOKEN not in payload
+    assert json.loads(payload)["cloudflare"]["account"] == settings.CLOUDFLARE_ACCOUNT_ID
+
+    settings.AI_FREE_VERIFICATION_JSON = payload
+    cloudflare, groq = start_broker(synthetic=True).slots
+    assert cloudflare.client.available and cloudflare.verification.account == settings.CLOUDFLARE_ACCOUNT_ID
+    assert groq.verification is None
+    settings.CLOUDFLARE_API_TOKEN = "rotated-dummy-token"
+    assert not start_broker(synthetic=True).slots[0].client.available
+    settings.CLOUDFLARE_API_TOKEN = "dummy-cloudflare"
+
+    evidence = tmp_path / "free-providers.json"
+    evidence.write_text(payload, encoding="utf-8")
+    settings.AI_FREE_VERIFICATION_FILE = str(evidence)
+    settings.AI_FREE_VERIFICATION_JSON = ""
+    assert start_broker(synthetic=True).slots[0].client.available
+    settings.AI_FREE_VERIFICATION_JSON = "{"
+    assert not start_broker(synthetic=True).slots[0].client.available
+    settings.AI_FREE_VERIFICATION_JSON = " " * 8192 + payload
+    assert not start_broker(synthetic=True).slots[0].client.available
 
 
 def test_fake_mode_is_limited_to_synthetic_workspaces(settings):

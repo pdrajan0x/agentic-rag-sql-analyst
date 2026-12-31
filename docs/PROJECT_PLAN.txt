@@ -1,5 +1,5 @@
 AGENTIC AI DATABASE ANALYST  |  PROJECT PLAN
-Revision 16  |  2026-12-31  |  P10 evaluation and P11 local release rehearsal
+Revision 17  |  2026-12-31  |  P11 Railway runtime configuration
 Current milestone   P10 offline evaluation verified. Hosted CI and Railway
                     deployment await account checks.
 Scope               P00-P11 core release. P12 post-release extensions.
@@ -1411,7 +1411,8 @@ AI_ENABLED controls live generation and embeddings. Both modes are mutually
 exclusive. Hosted environments default to reviewed queries until enabled.
 
 Live activation requires an operator to verify the dedicated account's Free
-tier and actual caps in the provider dashboard before using its key. Point
+tier and actual caps in the provider dashboard before using its key. Set
+AI_FREE_VERIFICATION_JSON as a private service variable or point
 AI_FREE_VERIFICATION_FILE to an operator-managed JSON file outside tracked
 files, such as .env.free-providers.json locally. Use a top-level cloudflare
 or groq entry with `account`, `plan`, `verified_on` (UTC YYYY-MM-DD), and
@@ -1718,3 +1719,26 @@ https://docs.github.com/en/billing/concepts/product-billing/github-actions
 https://docs.railway.com/pricing/free-plan
 https://docs.railway.com/deployments/healthchecks
 https://docs.railway.com/networking/public-networking/specs-and-limits
+
+D-014 | 2026-12-31 | P11 | Runtime secret and Cloudflare verification variables
+The user's Railway deployment log showed Gunicorn starting and Django
+stopping because the Web service lacked SECRET_KEY. The runtime requires a
+stable, private per-environment value. The release guide documents the
+Railway Web variable and the remaining database and host settings.
+
+Railway can supply AI_FREE_VERIFICATION_JSON directly at runtime, using the
+same account, plan, review date, digest and limits checks as the existing
+file. When both are supplied, the inline value takes precedence. The
+cloudflare_verification command prints the verification record after the
+operator enters the actual dashboard review date. It reads the token from
+the environment and emits its digest with the account and review date.
+
+Rebuilt the production image and reproduced the missing-secret error.
+The same image passed readiness with an injected test key and loaded the
+inline Cloudflare verification with fixture values. The focused runtime,
+quota and readiness suite passed 15 tests. No live provider requests were
+sent. Applying the real production variables still requires access to the
+user's Railway Web service.
+
+https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/#secret-key
+https://docs.railway.com/variables

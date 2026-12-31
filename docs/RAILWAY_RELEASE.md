@@ -26,6 +26,47 @@ If exploratory SQL is enabled later, set `ANALYTICS_DATABASE_URLS` to the
 JSON mapping from actual workspace IDs to their individual reader URLs.
 The web process needs neither the bootstrap nor the migration credential.
 
+## Fix a missing SECRET_KEY
+
+If the deployment log says `Set SECRET_KEY in the environment or .env.`,
+Gunicorn reached startup and Django could not load its production settings.
+In **Railway → Web → Variables**, set `SECRET_KEY` to a stable random value
+and seal it. Generate the value privately with the following command.
+
+```sh
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+Check the Web service and environment that failed. Set the database and host
+variables listed above, then deploy the staged changes. The Docker build uses
+a temporary key to collect static files. The running container gets its own
+key from Railway. Keep that runtime key across redeployments.
+
+## Enable Cloudflare Workers AI
+
+After confirming the Cloudflare Workers Free plan and the account's actual
+limits, add the scoped Workers AI API token as a sealed
+`CLOUDFLARE_API_TOKEN` in Web Variables. Set `CLOUDFLARE_ACCOUNT_ID` to the
+account ID. To produce the verification JSON, set those same two variables
+locally in the ignored `.env` file or in your shell. Run the following from
+the project directory, using the UTC date you actually checked the account.
+
+```sh
+python manage.py cloudflare_verification --verified-on YYYY-MM-DD
+```
+
+Paste the printed JSON into `AI_FREE_VERIFICATION_JSON` in Web Variables.
+It includes a digest to bind the verification to the configured token.
+The same JSON schema can be supplied via `AI_FREE_VERIFICATION_FILE`.
+When the inline variable is present, the app uses it as the verification
+source. To continue using an existing secondary provider, include its
+verified entry in the same JSON. Refresh the verification within seven UTC
+days and after token rotation or a plan change.
+
+Set `AI_ENABLED=true` and `AI_FAKE_ENABLED=false` and deploy the variable
+changes. Check **Settings → Free AI availability** as a workspace admin.
+The scoped reader and reviewed catalog still apply to exploratory queries.
+
 ## First database release
 
 Run the following using the same image in an operator context that can reach
@@ -79,5 +120,8 @@ The HSTS preload flag stays off for the Railway-managed domain. Record the
 Django preload advisory when running the deployment check.
 
 [Railway Free plan](https://docs.railway.com/pricing/free-plan) ·
+[Railway service variables](https://docs.railway.com/variables) ·
 [Private networking](https://docs.railway.com/networking/private-networking) ·
-[Deployment health checks](https://docs.railway.com/deployments/healthchecks)
+[Deployment health checks](https://docs.railway.com/deployments/healthchecks) ·
+[Django production secret key](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/#secret-key) ·
+[Cloudflare Workers AI API setup](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)

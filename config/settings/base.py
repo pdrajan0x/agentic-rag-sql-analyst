@@ -138,6 +138,7 @@ for setting, expected in {
         raise ImproperlyConfigured(f"{setting} has an unsupported value for the free-only provider configuration.")
 
 AI_FREE_VERIFICATION_FILE = os.environ.get("AI_FREE_VERIFICATION_FILE", "").strip()
+AI_FREE_VERIFICATION_JSON = os.environ.get("AI_FREE_VERIFICATION_JSON", "").strip()
 CLOUDFLARE_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
 CLOUDFLARE_API_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
 GROQ_ORGANIZATION_ID = os.environ.get("GROQ_ORGANIZATION_ID", "").strip()

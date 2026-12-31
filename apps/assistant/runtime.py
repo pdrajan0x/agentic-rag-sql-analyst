@@ -27,6 +27,7 @@ MAX_GENERATION_ATTEMPTS = 3
 DEADLINE_SECONDS = 15
 PROVIDER_TIMEOUT_SECONDS = 5
 ATTESTATION_DAYS = 7
+ATTESTATION_MAX_BYTES = 8192
 ACCOUNT_ID = re.compile(r"[a-zA-Z0-9_-]{8,128}\Z")
 
 
@@ -60,12 +61,15 @@ class ProviderSlot:
 
 
 def _read_attestations():
-    if not settings.AI_FREE_VERIFICATION_FILE:
-        return {}
     try:
-        with Path(settings.AI_FREE_VERIFICATION_FILE).open("rb") as evidence:
-            payload = evidence.read(8193)
-        if len(payload) > 8192:
+        if settings.AI_FREE_VERIFICATION_JSON:
+            payload = settings.AI_FREE_VERIFICATION_JSON.encode()
+        elif settings.AI_FREE_VERIFICATION_FILE:
+            with Path(settings.AI_FREE_VERIFICATION_FILE).open("rb") as evidence:
+                payload = evidence.read(ATTESTATION_MAX_BYTES + 1)
+        else:
+            return {}
+        if len(payload) > ATTESTATION_MAX_BYTES:
             return {}
         attestations = json.loads(payload)
         return attestations if isinstance(attestations, dict) else {}
